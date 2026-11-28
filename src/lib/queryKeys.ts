@@ -110,4 +110,8 @@ export const queryKeys = {
     'playoffs',
     userId ?? null,
   ],
+
+  espnPreview: (tournamentId: TournamentId) => [tournamentId ?? null, 'espn', 'preview'],
+
+  teams: () => [null, 'teams'],
 }

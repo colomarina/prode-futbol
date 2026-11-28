@@ -90,6 +90,8 @@ export type Tournament = Tables<'tournaments'>
 /** Global y **sin `tournament_id`**: los equipos se comparten entre torneos. */
 export type Team = Tables<'teams'>
 
+export type TeamExternalId = Tables<'team_external_ids'>
+
 /**
  * Ojo con `tournament_id`: es **nullable** en la base. Una fecha sin torneo no
  * debería existir, pero el esquema la permite, y toda la separación entre torneos
@@ -143,7 +145,7 @@ export type TeamSummary = Pick<Team, 'id' | 'name' | 'slug' | 'logo_url'>
  */
 export type MatchMeta = Pick<
   Match,
-  'id' | 'round_number' | 'match_date' | 'is_finished' | 'is_playoff'
+  'id' | 'round_number' | 'match_date' | 'is_finished' | 'is_playoff' | 'external_id'
 >
 
 /**

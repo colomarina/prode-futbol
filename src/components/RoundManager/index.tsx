@@ -10,12 +10,15 @@ import LoadingState from '../Common/LoadingState'
 import EmptyState from '../Common/EmptyState'
 import PageHeader from '../Common/PageHeader'
 import ActiveRoundCard from './ActiveRoundCard'
+import EspnImport from './EspnImport'
+import { ESPN_SOURCES } from '../../config/espn.config'
 import { buildMatchLabels } from './progress'
 import type { ToastType } from '../Common/Toast'
 import styles from './RoundManager.module.css'
 
 export default function RoundManager() {
-  const { activeTournament } = useTournament()
+  const { activeTournament, isReadOnly } = useTournament()
+  const canImport = Boolean(activeTournament && ESPN_SOURCES[activeTournament.slug]) && !isReadOnly
   const { activeRound, loading } = useRounds(activeTournament?.id)
   const { matchesMeta } = useMatchesMeta(activeTournament?.id)
   const roundInPlay = useMemo(() => {
@@ -42,6 +45,8 @@ export default function RoundManager() {
     <div className={styles.container}>
       <PageHeader icon="📅" title="Fechas" subtitle="Quién ya pronosticó la fecha en juego" />
 
+      {canImport && <EspnImport />}
+
       {loading ? (
         <LoadingState message="Cargando fechas..." />
       ) : roundInPlay ? (
@@ -52,7 +57,7 @@ export default function RoundManager() {
           loading={progressLoading}
           error={Boolean(progressError)}
         />
-      ) : (
+      ) : canImport ? null : (
         <EmptyState
           icon="📅"
           title="No hay una fecha en juego"
