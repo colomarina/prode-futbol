@@ -1,6 +1,6 @@
 # Diseño: importar fechas desde ESPN
 
-Estado: **diseño aprobado en charla, falta el plan.** Fecha: 27/11/2026.
+Estado: **aprobado el 27/11/2026** (con el admin nuevo ya mergeado). Plan: `docs/plan-importar-fecha-espn.md`.
 
 ## Para qué
 
@@ -23,8 +23,6 @@ mismo botón se vuelve a apretar para completar o corregir.
 
 - **Proponer resultados.** Viene después, con el mismo módulo. Los resultados nunca se cargan
   solos: los confirma el admin.
-- **Dónde va el botón:** en la pantalla de Fechas (`RoundManager`, `/admin/fechas`), arriba del
-  progreso de la fecha en juego. Se construye igual como un componente autocontenido.
 - Correr solo, sin admin (cron). Si algún día se quiere, es el enfoque B de abajo.
 
 ### Lo que lo haría un fracaso aunque funcione
@@ -51,6 +49,10 @@ API no oficial, sin key: `https://site.api.espn.com/apis/site/v2/sports/soccer/a
 - **Acepta pedidos desde el navegador** (`Access-Control-Allow-Origin: *`).
 - "X at Y" = Y es local; mejor leer `competitors[].homeAway`.
 - `event.id` es estable por partido y `team.id` es estable por equipo.
+- El scoreboard trae `leagues[0].calendar`: la lista de días con partidos, **incluidos los ya
+  programados a futuro**. Se usa para consultar solo esos días en vez de recorrer a ciegas.
+- Etapas vistas: `clausura---round-of-16` (octavos) y `clausura---quarterfinals` (cuartos). Las
+  de semis y final se suponen `semifinals` y `final`, y se confirman cuando ESPN las publique.
 - **La etapa solo se marca en playoffs**: `clausura---quarterfinals`. En la fase regular todos
   los partidos dicen `torneo-clausura`, **sin número de fecha**.
 - No hay un campo de "horario confirmado". `status.type.name` trae `STATUS_SCHEDULED`,
@@ -72,7 +74,8 @@ se quiere algo automático, se mudan las mismas funciones puras.
 
 ### Flujo
 
-1. El admin aprieta **"Buscar próxima fecha"**.
+1. El admin aprieta **"Buscar próxima fecha"**, en la pantalla de Fechas (`/admin/fechas`): arriba
+   del progreso, o en lugar del aviso "No hay una fecha en juego" cuando no hay fecha en juego.
 2. La app decide qué fecha buscar, consulta ESPN día por día y arma la vista previa comparando
    con lo que ya hay en la base.
 3. El admin revisa, resuelve los equipos que no matchearon y aprieta **"Confirmar carga"**.
@@ -84,7 +87,8 @@ se quiere algo automático, se mudan las mismas funciones puras.
 - Si la última fecha del torneo en la base tiene partidos sin terminar, o le faltan partidos,
   es esa (completar). Si no, la siguiente (`max(round_number) + 1`).
 - **Playoffs**: la etapa sale del sufijo del `season.slug` (`quarterfinals` → `cuartos`). El
-  nombre de la fecha sale de la etapa ("Cuartos de Final").
+  nombre de la fecha sigue la convención de la base: "Octavos de Final", "Cuartos de Final",
+  "Semifinal", "Final". En la fase regular, "Fecha N".
 - **Fase regular**: ESPN no da número de fecha, así que se deduce: desde el día siguiente al
   último partido cargado, se recorren hasta 10 días juntando partidos de equipos del torneo
   que todavía no jueguen en la fecha buscada. Un partido reprogramado de una fecha vieja puede
@@ -99,8 +103,17 @@ se quiere algo automático, se mudan las mismas funciones puras.
 | **Sin horario / postergados** | `STATUS_POSTPONED` o sin hora confirmada | No se cargan. Si ya estaban en la base, no se borran |
 | **Sin cambios** | Igual que en la base | Nada (se muestran plegados) |
 
-Cada fila muestra local, visitante, día y hora en hora argentina, número de partido y sus
-avisos. "Confirmar carga" se habilita si hay algo para guardar.
+Cada fila usa el mismo formato que Horarios y Resultados (`Common/MatchupLogos`): escudo vs
+escudo, el horario en hora argentina y un cartel con el grupo; los avisos van en una línea abajo.
+
+```
+[VEL] vs [IND]   28/11 20:00   Nuevo
+[INS] vs [RIV]   28/11 21:30   Cambia (antes 22:00)
+[ROS] vs [BAR]   —             Sin horario
+[BOC] vs [GIM]   29/11 20:30   Sin cambios
+```
+
+"Confirmar carga (N)" va fijo abajo, como en Horarios, y se habilita si hay algo para guardar.
 
 ### Equipos que no matchean
 
@@ -151,7 +164,7 @@ Recibe torneo, número y nombre de la fecha, la lista de partidos a insertar o a
 alias nuevos. Todo en una transacción:
 
 - rechaza si el torneo no está `active` (es la regla de `isReadOnly`, del lado de la base);
-- crea la fecha si no existe, con `status = 'pending'` explícito (el default viola el CHECK);
+- crea la fecha si no existe, con `status = 'pending'` explícito;
 - guarda los alias;
 - inserta los nuevos, o actualiza el `match_date` de un existente **solo si faltan más de 10
   minutos para la hora vieja y para la nueva**. Si no, lo saltea y lo informa;
@@ -174,15 +187,15 @@ cierre en la base (S2 de `pendientes.md`).
 - **Componente** autocontenido: botón, vista previa y confirmación. Respeta `isReadOnly`.
 - **CSP**: sumar `https://site.api.espn.com` a `connect-src` en `vercel.json`.
 
-## Cómo se prueba
+## Cómo se prueba (opción A, elegida el 27/11)
 
-En `test-sandbox` primero: una fecha regular completa, una a medias, un horario cambiado antes y
-después del cierre, un equipo sin mapear y una ronda de playoffs contra su cuadro. Recién
-después, en un torneo real.
+Con **las semis reales del Clausura**, que ESPN publica cuando terminen los cuartos (29/11):
+primero en `test-sandbox`, con los cuartos copiados del Clausura con sus resultados, y recién
+después en el Clausura. La fase regular se prueba con fixtures de octubre y se ajusta con datos
+reales cuando ESPN publique el fixture del torneo nuevo.
 
 ## Lo que queda para el plan
 
-- La UI de la vista previa (es compacta o tabla grande según dónde termine el botón).
 - Los nombres exactos de archivos, la key de query y el formato del resumen de la RPC.
 - La ventana de 10 días de la fase regular y la heurística de "hora sin confirmar" se ajustan
   con datos reales.
