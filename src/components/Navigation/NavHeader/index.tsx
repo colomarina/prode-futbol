@@ -23,7 +23,10 @@ function NavHeader({
   return (
     <header className={styles.prodeHeader}>
       <div className={styles.headerLeft}>
-        <div className={styles.logoContainer}>⚽</div>
+        <div className={styles.logoContainer}>
+          {/* El nombre del prode ya está escrito al lado: alt vacío para no anunciarlo dos veces. */}
+          <img src="/favicon.svg" alt="" width={32} height={32} />
+        </div>
         <div className={styles.brandInfo}>
           <h1>{prodeName}</h1>
           <div className={styles.badges}>

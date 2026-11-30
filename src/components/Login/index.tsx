@@ -133,7 +133,7 @@ export default function Login() {
       <div className={styles.card}>
         <div className={styles.header}>
           <div className={styles.logo} aria-hidden="true">
-            ⚽
+            <img src="/favicon.svg" alt="" width={64} height={64} />
           </div>
           <h2 className={styles.title}>{prodeName}</h2>
           <p className={styles.subtitle}>{config.subtitle}</p>
