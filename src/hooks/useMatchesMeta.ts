@@ -33,7 +33,7 @@ export const useMatchesMeta = (tournamentId: Uuid | null = null) => {
     queryFn: async (): Promise<MatchMeta[]> => {
       const { data: matches, error: matchesError } = await supabase
         .from('matches')
-        .select('id, round_number, match_date, is_finished, is_playoff')
+        .select('id, round_number, match_date, is_finished, is_playoff, external_id')
         .eq('tournament_id', tournamentId)
         .order('round_number', { ascending: true })
 

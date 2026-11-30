@@ -1,12 +1,26 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { useEffect } from 'react'
 import RoundManager from './index'
 
 let activeRound = null
 let matchesMeta = []
+let tournament = { id: 't1' }
+let importMounts = 0
 
 vi.mock('../../contexts/TournamentContext', () => ({
-  useTournament: () => ({ activeTournament: { id: 't1' } }),
+  useTournament: () => ({ activeTournament: tournament, isReadOnly: false }),
+}))
+
+function FakeImport() {
+  useEffect(() => {
+    importMounts++
+  }, [])
+  return <div>Importador de ESPN</div>
+}
+
+vi.mock('./EspnImport', () => ({
+  default: FakeImport,
 }))
 
 vi.mock('../../hooks/useRounds', () => ({
@@ -32,6 +46,8 @@ describe('RoundManager', () => {
   beforeEach(() => {
     activeRound = null
     matchesMeta = []
+    tournament = { id: 't1' }
+    importMounts = 0
   })
 
   it('sin fecha en juego muestra un aviso en vez de la tarjeta', () => {
@@ -55,5 +71,40 @@ describe('RoundManager', () => {
 
     expect(screen.getByText('Cuartos de Final')).toBeInTheDocument()
     expect(screen.queryByText('No hay una fecha en juego')).toBeNull()
+  })
+
+  it('sin fuente de ESPN no muestra el importador', () => {
+    render(<RoundManager />)
+
+    expect(screen.queryByText('Importador de ESPN')).toBeNull()
+  })
+
+  it('con fuente de ESPN y sin fecha en juego, el importador reemplaza el aviso', () => {
+    tournament = { id: 't1', slug: 'test-sandbox' }
+    render(<RoundManager />)
+
+    expect(screen.getByText('Importador de ESPN')).toBeInTheDocument()
+    expect(screen.queryByText('No hay una fecha en juego')).toBeNull()
+  })
+
+  it('con fecha en juego, el importador va arriba de la tarjeta', () => {
+    tournament = { id: 't1', slug: 'test-sandbox' }
+    activeRound = CUARTOS
+    matchesMeta = [partido('a', false)]
+    render(<RoundManager />)
+
+    expect(screen.getByText('Importador de ESPN')).toBeInTheDocument()
+    expect(screen.getByText('Cuartos de Final')).toBeInTheDocument()
+  })
+
+  it('al cargar una fecha el importador no se vuelve a montar', () => {
+    tournament = { id: 't1', slug: 'test-sandbox' }
+    const { rerender } = render(<RoundManager />)
+    activeRound = CUARTOS
+    matchesMeta = [partido('a', false)]
+    rerender(<RoundManager />)
+
+    expect(screen.getByText('Cuartos de Final')).toBeInTheDocument()
+    expect(importMounts).toBe(1)
   })
 })
