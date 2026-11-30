@@ -1,7 +1,7 @@
 # Pendientes
 
 Lo único que queda abierto del proyecto, en un solo lugar. Para **arrancar una conversación
-nueva sin contexto previo**. Verificado contra el código y la base el **2026-11-27**.
+nueva sin contexto previo**. Verificado contra el código y la base el **2026-11-30**.
 
 **El refactor (fases 0 a 9) está terminado y en `main`** (fases 5 a 8 con el PR #9). Los
 registros de cada fase se borraron: están en el historial de git. El último commit que los
@@ -11,13 +11,16 @@ torneos no `active`.
 El SQL que se aplicó el 27/11 para el admin nuevo (progreso solo con jugadores del torneo y
 default de `rounds.status`), con su rollback, está en `docs/plan-admin.md`, Task 1, en el
 historial de git.
+El importador de ESPN (PR #17, 30/11) dejó su diseño, sus tres planes y el SQL aplicado, con su
+rollback, en el historial de git: el último commit que los tiene es `eaac091`
+(`docs/diseno-importar-fecha-espn.md` y `docs/plan-*.md`).
 
 Nada de esta lista bloquea nada. Cada punto dice qué es y si conviene hacerlo.
 
 | # | Qué | Tipo | Riesgo si no se hace |
 | --- | --- | --- | --- |
 | 1 | [Seguridad: cutoff y pronósticos ajenos](#1-seguridad) | SQL | **alto**: se puede pronosticar con el partido empezado y ver los pronósticos ajenos antes |
-| 2 | [Importar fechas desde ESPN](#2-importar-fechas-desde-espn) | feature | — |
+| 2 | [Importador de ESPN: lo que quedó](#2-importador-de-espn-lo-que-quedó) | feature | bajo: la vista previa frena lo que no reconoce |
 | 3 | [Limpieza de esquema](#3-limpieza-de-esquema) | SQL | nulo: prolijidad |
 | 4 | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas) | producto | nulo |
 | 5 | [Deuda de TypeScript y tests](#5-deuda-de-typescript-y-tests) | código | nulo: no cambia comportamiento |
@@ -306,13 +309,36 @@ ventana → S4/S5 según lo que salga → S6 cuando quieras. Con **S2 + S3** lo 
 
 ---
 
-## 2. Importar fechas desde ESPN
+## 2. Importador de ESPN: lo que quedó
 
-Diseño en `docs/diseno-importar-fecha-espn.md`, **pendiente de tu revisión**. Después va el plan
-de implementación. El botón va en la pantalla de Fechas (`RoundManager`), arriba del progreso. Los cuartos del Clausura 2026 ya se cargaron a mano con este método el 27/11.
+Está en producción desde el 30/11. Cómo funciona: `CLAUDE.md`, "Importador de ESPN". Se probó
+con datos reales en `test-sandbox` el 28 y el 30/11:
 
-Toca dos puntos de esta lista: agrega `matches.external_id` (conviene antes o junto con borrar
-`matches.status`, punto 3) y su RPC repite en SQL el cierre de 10 minutos (se cruza con S2).
+- trajo los cuartos y las semis, numerados por el cuadro;
+- con la fecha ya cargada, volvió a buscar y no cambió nada;
+- vinculó un partido cargado a mano y actualizó un horario cambiado;
+- no tocó un partido cuyo pronóstico ya había cerrado.
+
+El deploy de preview confirmó que la CSP deja consultar a ESPN.
+
+- **Las semis en el Clausura.** Hay que buscar y confirmar las 2 semis como fecha 19
+  "Semifinal", y revisar en la llave que queden conectadas con los cuartos.
+- **La final.** El slug se supone `clausura---final`: confirmarlo cuando ESPN la publique. Si es
+  otro, la vista previa avisa "Etapa desconocida" y no deja confirmar. Se corrige en
+  `utils/espnImport/stage.ts`, con su test.
+- **La fase regular no se probó con datos reales.** La deducción de la fecha (hasta 10 días,
+  equipos que todavía no juegan esa fecha) solo se probó con fixtures de octubre. Para el torneo
+  nuevo hay que sumarlo a `ESPN_SOURCES` y probarlo en el sandbox apenas ESPN publique el
+  fixture.
+- **Un partido postergado traba la búsqueda.** Si una fecha tiene un partido que no termina
+  nunca, el botón sigue buscando esa fecha, con el aviso "tiene partidos sin resultado", y no
+  pasa a la siguiente. Ese partido se resuelve a mano. El diseño no cubría este caso.
+- **"Cerrado" muestra el horario de ESPN y no el de la base.** Un partido que se cerró por error
+  aparece "Cerrado" junto a una fecha que no lo explica. Mejor: "Cerrado (cargado hoy 14:51)".
+- **El selector de equipo ofrece solo los equipos que ya juegan en el torneo** (todos, si todavía
+  no tiene partidos). Un equipo que se suma a mitad de torneo no se puede elegir.
+- **Se cruza con S2**: la RPC repite en SQL el cierre de 10 minutos. **Y con el punto 3**: la RPC
+  escribe `matches.status`.
 
 ## 3. Limpieza de esquema
 
@@ -325,7 +351,8 @@ Nada de esto rompe nada hoy. Era la "entrega B" de la fase 9.
   alter table public.rounds  alter column tournament_id set not null;
   ```
 - **Borrar `matches.status`** (columna muerta: el cliente no la lee). Antes, confirmar en
-  `pg_depend` y en los cuerpos de función que nada la referencia. Después `pnpm types:db` y
+  `pg_depend` y en los cuerpos de función que nada la referencia. **`admin_sync_round` la
+  referencia**: inserta `status = 'pending'`, así que hay que sacarla de la RPC primero. Después `pnpm types:db` y
   `pnpm typecheck`.
 - **Vistas sin uso** (`general_leaderboard_by_tournament`, `leaderboard`, `round_leaderboard`) y
   **la superficie de pagos** (`payments`, `payment_allocations`, `round_payments`,
@@ -405,6 +432,14 @@ También: `src/hooks/useWorldCupBonus.ts` cita `docs/pruebas-fase-3b.md`, que ya
 - `test-vacio` sigue en `finished` (quedó así para probar A2). Se puede devolver a `active`.
 - `test-sandbox`, fecha 7: 4 partidos a futuro (ya pasados) y 4 pronósticos del admin, de la
   fase 8. El rollback está al final de `docs/sandbox-partidos-futuros.sql`.
+- `test-sandbox`, fechas 18 a 20, de la prueba del importador (28 y 30/11):
+  - la 18 son los octavos del Clausura copiados;
+  - la 19 son los cuartos, importados de ESPN, con resultados cargados a mano;
+  - la 20 son las semis, importadas.
+
+  Sirven para probar la final. Se borran con un `delete` de `matches` y de `rounds` de esas tres
+  fechas. El alias de Gimnasia que se guardó en la prueba (`team_external_ids`, ESPN `9`) **no es
+  dato de prueba**: vale para todos los torneos.
 
 ---
 
