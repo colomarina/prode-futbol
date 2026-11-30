@@ -36,8 +36,14 @@ Ojo también con la asimetría: `rounds` usa `locked` y `matches` usa `closed` p
 - **`rounds`** — `round_number`, `status`, `opens_at`, `closes_at`, `name`, `tournament_id`.
   `name` es opcional; si está vacío la UI cae a `Fecha N` (`src/utils/roundLabels.js`).
 - **`matches`** — `match_date`, `home_score`, `away_score`, `is_finished`, `round_number`,
-  `match_number`, `is_playoff`, `playoff_stage`, `qualifier_team_id`, `group_label`, `tournament_id`.
-  FKs a `teams` para local, visitante y clasificado por penales.
+  `match_number`, `is_playoff`, `playoff_stage`, `qualifier_team_id`, `group_label`, `tournament_id`,
+  `external_id`. FKs a `teams` para local, visitante y clasificado por penales.
+  `external_id` (agregada el 27/11) es el id del partido en ESPN, nullable. Tiene un unique
+  parcial con `tournament_id` (`matches_tournament_external_id_key`).
+- **`team_external_ids`** (agregada el 27/11): `source`, `external_id`, `team_id` (FK a `teams`)
+  y `external_name`. La clave es `(source, external_id)`. Es el alias de un equipo en una fuente
+  externa (`espn`), compartido entre torneos. La leen solo los admins y la escribe solo
+  `admin_sync_round`.
 - **`predictions`** — `user_id` + `match_id`, `home_prediction`, `away_prediction` (ambos `>= 0`),
   `points`, `qualifier_prediction_id`. El upsert del cliente usa `onConflict: 'user_id,match_id'`,
   o sea que existe un unique sobre ese par (no aparece en el DDL de arriba pero está).

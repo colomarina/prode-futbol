@@ -61,7 +61,7 @@ En `.env` (no versionado), prefijo `VITE_`:
 
 `src/lib/supabase.ts` **no** debe tirar si faltan las variables: `createClient` se ejecuta al evaluar el módulo, o sea antes de que React monte, así que un throw ahí deja la pantalla en blanco sin mensaje (ni el `ErrorBoundary` llega a existir). En su lugar construye el cliente con placeholders y exporta `missingSupabaseEnvVars`; `App.jsx` lo chequea antes de los providers y renderiza `Common/ConfigError`. En Vercel las variables se configuran por entorno: Production, Preview y Development son listas separadas.
 
-Deploy en Vercel; `vercel.json` reescribe todo a `/index.html` (SPA) y define los headers de seguridad. La CSP incluye `style-src 'unsafe-inline'` porque la app todavía usa cientos de estilos inline y bloques `<style>` inyectados; se puede endurecer cuando eso se migre.
+Deploy en Vercel; `vercel.json` reescribe todo a `/index.html` (SPA) y define los headers de seguridad. `connect-src` incluye `https://site.api.espn.com` por el importador de fechas: **`pnpm dev` no aplica estos headers**, así que un error de CSP aparece recién en Vercel y se prueba en el deploy de preview. La CSP incluye `style-src 'unsafe-inline'` porque la app todavía usa cientos de estilos inline y bloques `<style>` inyectados; se puede endurecer cuando eso se migre.
 
 ## Arquitectura
 
@@ -86,9 +86,10 @@ Son accesibles los torneos con `status === 'active'` y `'finished'` (más `upcom
 
 `TournamentContext` guarda el torneo activo, lo persiste en `localStorage` (`active_tournament_slug`) y aplica su tema. **Casi todo hook de datos recibe `activeTournament?.id` y filtra por `tournament_id`.** Al agregar features nuevas, seguir ese patrón o los datos se mezclan entre torneos.
 
-Existen dos ejes de variación por torneo:
+Existen tres ejes de variación por torneo:
 
 - **Tema visual**: `src/config/tournaments.config.js` mapea `slug` → paletas CSS (light/dark) que se inyectan como custom properties en `document.documentElement` y setean `data-tournament`. Las claves deben coincidir con `tournament.slug` en Supabase. Un slug nuevo en la DB sin entrada acá se renderiza con la paleta base de `src/index.css`.
+- **Fuente de ESPN**: `src/config/espn.config.ts` (`ESPN_SOURCES`) mapea `slug` → liga y temporada de ESPN. Un torneo sin entrada no muestra el botón de importar fechas: **al arrancar un torneo nuevo hay que sumarlo**.
 - **Reglas de negocio**: chequeos ad-hoc de slug, sobre todo `slug === 'mundial-2026'` (secciones mundialistas en `Navigation`, colores de grupo en `utils/groupBadgeStyles.ts`, criterios de desempate en `InfoPage/info.config.jsx`).
 
 `ThemeContext` (dark/light) y el tema del torneo están acoplados: al togglear el tema se re-aplica `applyTournamentTheme` leyendo el slug desde localStorage.
@@ -117,7 +118,7 @@ Para agregar una pantalla: entrada en `MENU_ITEMS` (si es de nivel superior) o e
 
 - Cliente y defaults en `src/lib/queryClient.ts` (`staleTime` 30s, `retry` 1 en lecturas y **0 en mutaciones**, porque reintentar una escritura duplicaría un pronóstico).
 - **Las query keys se arman siempre con `src/lib/queryKeys.ts` y empiezan por el id del torneo.** Es lo que impide que el cache mezcle torneos, igual que el filtro `tournament_id` en las queries. Nunca escribir un array de key a mano.
-- `useMatchesMeta` es la consulta compartida de "todos los partidos del torneo" (`id, round_number, match_date, is_finished, is_playoff`). Su select es un superconjunto a propósito: la usan `useRounds`, `useAllPredictions`, `PredictionForm`, `MatchManager`, `RoundManager`, `AdminMatchSchedule`, `RoundUserSelectors`, `LeaderBoard` y `Navigation`. Si necesitás otra columna de esa lista, agregala ahí en vez de crear una query nueva. Sin `tournamentId` la query queda deshabilitada (`enabled`), porque traer los partidos de todos los torneos no sirve para nada.
+- `useMatchesMeta` es la consulta compartida de "todos los partidos del torneo" (`id, round_number, match_date, is_finished, is_playoff, external_id`). Su select es un superconjunto a propósito: la usan `useRounds`, `useAllPredictions`, `PredictionForm`, `MatchManager`, `RoundManager`, `AdminMatchSchedule`, `RoundUserSelectors`, `LeaderBoard` y `Navigation`. Si necesitás otra columna de esa lista, agregala ahí en vez de crear una query nueva. Sin `tournamentId` la query queda deshabilitada (`enabled`), porque traer los partidos de todos los torneos no sirve para nada.
 - Las mutaciones invalidan en vez de parchear estado local, y conservan el contrato `{ data, error }` que ya usan los componentes.
 - Las devtools están disponibles en `pnpm dev` (botón abajo a la izquierda); son la forma de verificar que no haya queries duplicadas.
 - **Los hooks devuelven referencias estables.** `data ?? []` crea un array nuevo en cada render, y un consumidor que lo use como dependencia de un efecto que setea estado entra en bucle (`Maximum update depth exceeded`). Fue el bug de `/admin/horarios`. Envolver siempre en `useMemo` (`useMatches`, `useMatchesMeta`, `usePredictions`, `usePlayoffs`, `useLeaderboard`, `useAllPredictions`) o usar una constante a nivel de módulo (`EMPTY_DATA` en `useWorldCupBonus`, `EMPTY_MAP` en `useAllPredictions`). Hay un test de esto en `useMatches.test.jsx`.
@@ -126,9 +127,9 @@ Para agregar una pantalla: entrada en `MENU_ITEMS` (si es de nivel superior) o e
 
 Los `value` de `TournamentContext` y `ThemeContext` van con `useMemo` y sus funciones con `useCallback`. `TournamentContext` lo consumen ~15 componentes: un objeto nuevo por render re-renderiza el árbol entero.
 
-Tablas/vistas: `tournaments`, `rounds`, `matches`, `teams`, `predictions`, `profiles`, `round_scores`, `general_leaderboard` (vista), `world_cup_*` (`teams`, `predictions`, `bonus_config`, `bonus_scores`, `official_results`).
+Tablas/vistas: `tournaments`, `rounds`, `matches`, `teams`, `team_external_ids`, `predictions`, `profiles`, `round_scores`, `general_leaderboard` (vista), `world_cup_*` (`teams`, `predictions`, `bonus_config`, `bonus_scores`, `official_results`).
 
-RPCs que usa el cliente: `get_personal_stats`, `get_tournament_leaderboard_with_bonus`, `get_round_predictions_summary_by_tournament[_v2]` (**la variante sin scope no existe en la base**: lo confirma el esquema generado), `upsert_world_cup_prediction`, `admin_set_world_cup_lock`, `admin_lock_world_cup_predictions`, `recalculate_world_cup_bonus`.
+RPCs que usa el cliente: `get_personal_stats`, `get_tournament_leaderboard_with_bonus`, `get_round_predictions_summary_by_tournament[_v2]` (**la variante sin scope no existe en la base**: lo confirma el esquema generado), `upsert_world_cup_prediction`, `admin_set_world_cup_lock`, `admin_lock_world_cup_predictions`, `recalculate_world_cup_bonus`, `admin_sync_round`.
 
 En Supabase existen además las RPCs de pagos y finanzas (`get_round_payments_status`, `register_payment`, `remove_round_allocation`, `upsert_round_finance`, `get_all_round_financial_summaries`, con sus variantes `_by_tournament`), pero **ya no las llama nadie**: los paneles que las usaban se borraron por no estar cableados.
 
@@ -144,12 +145,47 @@ El scoring **no se calcula en el cliente**: los puntos llegan de `round_scores` 
 
 - `src/utils/matchTiming.ts` — fuente única de verdad de tiempos: `PREDICTION_CUTOFF_MINUTES = 10` (cierre de pronósticos), `RESULT_LOAD_DELAY_HOURS = 2` (cuándo el admin puede cargar el resultado), y `getNextActiveRoundNumber()`, que deriva la fecha activa desde los `match_date` (no desde `round.status`). Usar `canPredictMatch()` antes de habilitar cualquier input de pronóstico, y `getResultLoadTime()` para mostrar el horario — no recalcular el delay a mano, o el texto termina mintiendo cuando cambia la constante.
 - `src/constants/hiddenPlayers.js` — `filterHiddenPlayers()` oculta jugadores por coincidencia de nombre normalizado. Se aplica en `useLeaderboard`, `useAllPredictions`, `useRoundProgress` y `usePersonalStats` (este último con `isHiddenPlayer` sobre el perfil embebido, y sin filtrar nunca al usuario propio). **Si agregás una vista con listas de usuarios, aplicalo también**: si un consumidor se lo saltea, los totales dejan de coincidir entre pantallas.
-- `PREDICTION_CUTOFF_MINUTES` vive solo en `utils/matchTiming.ts` (se borró la copia de `constants/predictions.js`). No volver a duplicarla.
+- `PREDICTION_CUTOFF_MINUTES` vive solo en `utils/matchTiming.ts` (se borró la copia de `constants/predictions.js`). No volver a duplicarla en el cliente. **En SQL la repite `admin_sync_round`** (los 10 minutos con los que no mueve un horario): si cambia la constante, cambiar también la RPC.
 - `src/utils/leaderboardRounds.ts` — qué fechas tienen tabla propia en la tabla de posiciones y si el torneo tiene playoffs. **El criterio sale de los partidos, no de `rounds.status`**: una fecha aparece cuando tiene al menos un partido `is_finished`, y las de playoff se detectan por `is_playoff` en vez de por un rango fijo. `rounds.status` **ya no lo lee ni lo escribe nadie**: el panel de estados del admin se borró, porque estaba desincronizado y filtrar por él hacía desaparecer fechas ya jugadas. La columna sigue en la base por su CHECK. Lo consumen `LeaderBoard` (opciones del selector) y `Navigation` (mostrar u ocultar el tab de la llave). `getFinishedRoundNumbers` (fechas con todos sus partidos terminados) la usan `RoundUserSelectors`, para el 🏁 de "Ver pronósticos", y `RoundManager`, para decidir si hay fecha en juego: cambiarla pensando solo en el ícono rompe la pantalla de Fechas. `WORLD_CUP_STANDALONE_ROUNDS = {4, 5}` es la única excepción hardcodeada y **solo aplica al Mundial**: ahí 16avos y octavos tienen tabla propia y el resto se agrega en "Cuartos a Final".
 - **`match_number` en un playoff es la posición en el cuadro**, no el orden en que se juega: el partido `i` de una ronda sale de los partidos `2i-1` y `2i` de la anterior. Por eso las listas (`useMatches`: formulario, "Ver pronósticos", paneles de admin) ordenan por `match_date` y usan el número solo para desempatar, y el número no se muestra en playoffs (`utils/matchNumber.ts`). La llave (`usePlayoffs`) sí ordena por número. `src/utils/bracket.ts` (`buildBracket`) arma el cuadro y comprueba que los cruces cierren: si no (el Apertura 2026 numeró sus octavos por horario), se dibuja sin conectores. Al cargar un playoff, numerar según el cuadro oficial. El "partido de la fecha" (`round_number === match_number`) no existe en las fechas de playoff.
 - **La llave en el celular** va por ronda (tabs) con `BracketMatchCard layout="versus"`: local, marcador o "vs" y visitante en horizontal, como "Mis pronósticos". Un botón, solo debajo de 1024px, alterna con el cuadro de escritorio completo (`layout="stacked"`, scroll horizontal dentro del recuadro). La elección no se persiste.
 - `src/constants/worldCupBonus.js` — preguntas bonus del Mundial con sus puntos (`WORLD_CUP_BONUS_MAX_POINTS = 50`) y el mapa slug → código de país para las banderas de flagcdn.
 - Sistema de puntos y desempates (texto que ve el usuario): `src/components/InfoPage/info.config.jsx`. El README ya no repite el esquema: apunta acá, que es la única fuente.
+
+### Importador de ESPN (`/admin/fechas`)
+
+"Buscar próxima fecha", en Fechas, trae de ESPN la próxima fecha, o lo que le falta a la que está a medias. Muestra cómo quedaría y guarda recién al confirmar. ESPN no tiene API oficial: es el scoreboard público, sin key, y **se consulta desde el navegador** porque responde con CORS abierto.
+
+- **`src/lib/espn.ts` es el único archivo que habla con ESPN.** Si ESPN cierra CORS, se muda ese archivo a una Edge Function y el resto sigue igual.
+- **Lógica:** funciones puras en `src/utils/espnImport/`, testeadas con fixtures recortados de respuestas reales:
+  - `parse`: lee el scoreboard;
+  - `stage`: etapa y nombre de la fecha;
+  - `teams`: mapeo de equipos;
+  - `target`: qué fecha buscar;
+  - `preview`: comparación con la base y payload.
+- **Hook `useEspnImport`:**
+  - la vista previa es una query con `enabled: false` que se dispara a mano y se descarta al salir de la pantalla;
+  - la confirmación es una mutación;
+  - `teamOptions` son los equipos que ya juegan en el torneo, o todos si el torneo no tiene partidos.
+- **Guarda la RPC `admin_sync_round`.** Exige `is_admin()` y torneo `active`, y corre todo en una transacción:
+  - **nunca borra ni toca resultados**;
+  - no cambia el horario de un partido si faltan 10 minutos o menos para la hora vieja o para la nueva;
+  - compara los horarios al minuto;
+  - devuelve `inserted`, `updated`, `linked` y `skipped`.
+- **Identidad de un partido:** `matches.external_id`, el `event.id` de ESPN, único por torneo. Un partido cargado a mano se reconoce por el par de equipos (o por uno solo, si el otro no matchea) y la RPC le completa el id: son los "vinculados".
+- **Equipos:**
+  - primero por alias en `team_external_ids` (`source = 'espn'`, clave el id de ESPN), y si no hay alias, por nombre normalizado;
+  - **los alias se comparten entre torneos**, igual que `teams`;
+  - lo que no matchea se elige en la vista previa y queda guardado como alias en la misma confirmación.
+- **Playoffs:**
+  - la etapa sale del sufijo de `season.slug`: `clausura---quarterfinals` y `clausura---semifinals` ya se vieron, `final` todavía no;
+  - se numera por el cuadro, contra la ronda anterior;
+  - en la primera ronda de playoffs no hay ronda anterior: propone el número por horario, con aviso, y deja editarlo;
+  - una etapa desconocida no deja confirmar.
+- **Fase regular:** ESPN no trae número de fecha. Se deduce juntando, en hasta 10 días, partidos de equipos que todavía no juegan la fecha buscada. Solo se probó con fixtures.
+- **ESPN marca los partidos terminados con varios estados** (`STATUS_FULL_TIME`, `STATUS_FINAL_PEN`, `STATUS_FINAL_AET`). Por eso se usa `status.type.completed` y no el nombre del estado.
+- **En `RoundManager` el importador va fuera del ternario** "fecha en juego / sin fecha". Al confirmar la pantalla cambia de rama, y si el importador estuviera adentro, React lo montaría de nuevo y se perderían la vista previa y el aviso.
+- **Cómo se prueba:** en `test-sandbox`, con datos reales copiados del torneo en curso. Lo que falta probar está en `docs/pendientes.md`, punto 2.
 
 ### Estilos
 
