@@ -78,7 +78,7 @@ export default function EspnImport() {
 
   return (
     <section className={styles.section} aria-label="Importar de ESPN">
-      <Button variant="secondary" onClick={handleSearch} disabled={loading || saving} fullWidth>
+      <Button onClick={handleSearch} disabled={loading || saving} fullWidth>
         {loading ? 'Buscando en ESPN...' : 'Buscar próxima fecha'}
       </Button>
 
