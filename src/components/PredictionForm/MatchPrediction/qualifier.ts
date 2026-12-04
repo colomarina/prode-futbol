@@ -127,6 +127,12 @@ export const getQualifierToSync = ({
   }
 
   // Empate sin nada elegido: se propone el guardado, y si no hay, el local.
+  //
+  // Esto supone que `existingPrediction` ya se conoce. Si se propone el local antes
+  // de que llegue lo guardado, el efecto que siembra el formulario no lo pisa
+  // (solo completa campos vacios) y queda el local en vez de la eleccion del
+  // usuario. Por eso `PredictionForm` no dibuja las tarjetas hasta tener los
+  // pronosticos (`formPlaceholder.ts`).
   if (!predictionValue?.qualifier) {
     return existingPrediction?.qualifier_prediction_id || match.home_team_id
   }

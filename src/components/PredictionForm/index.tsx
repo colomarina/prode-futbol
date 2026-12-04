@@ -52,10 +52,11 @@ export default function PredictionForm() {
    * es justo la que estamos esperando.
    */
   const { matchesMeta } = useMatchesMeta(activeTournament?.id)
-  const { predictions, batchUpsertPredictions } = usePredictions(
-    selectedRound,
-    activeTournament?.id
-  )
+  const {
+    predictions,
+    loading: predictionsLoading,
+    batchUpsertPredictions,
+  } = usePredictions(selectedRound, activeTournament?.id)
 
   const [predictionValues, setPredictionValues] = useState<PredictionFormValues>({})
   const [saving, setSaving] = useState(false)
@@ -161,6 +162,7 @@ export default function PredictionForm() {
     roundsLoading,
     rounds,
     matchesLoading,
+    predictionsLoading,
     selectedRound,
   })
 

@@ -8,6 +8,7 @@ const listo = {
   roundsLoading: false,
   rounds: LISTA,
   matchesLoading: false,
+  predictionsLoading: false,
   selectedRound: 1,
 }
 
@@ -41,6 +42,16 @@ describe('getFormPlaceholder', () => {
     // `{ type: 'loading', message: 'Cargando partidos...' }` y el spinner tapaba
     // también el selector.
     expect(getFormPlaceholder({ ...listo, matchesLoading: true })).toEqual({ type: 'skeleton' })
+  })
+
+  it('mientras cargan los pronósticos también pide el esqueleto', () => {
+    // Si las tarjetas se dibujan antes de saber qué hay guardado, el clasificado por
+    // penales se siembra con el local y lo guardado, cuando llega, ya no lo pisa: al
+    // recargar, el usuario veía su elección o el local según qué consulta llegara
+    // primero.
+    expect(getFormPlaceholder({ ...listo, predictionsLoading: true })).toEqual({
+      type: 'skeleton',
+    })
   })
 
   it('el esqueleto no trae mensaje: no hay ningún texto que mostrar', () => {

@@ -386,6 +386,12 @@ Nada de esto rompe nada hoy. Era la "entrega B" de la fase 9.
 - **`QualifierPicker` es un `radiogroup` con dos tab stops** en vez del tab stop único con
   flechas que pide APG. No está roto. Se rediseñó el 17/11 (dos botones lado a lado) sin cambiar
   esto.
+- **"Mis pronósticos" no muestra el error si falla la consulta de pronósticos.** El
+  formulario se dibuja igual, sin lo guardado: goles vacíos y el local como clasificado por
+  penales. Desde el 04/12 el formulario espera a los pronósticos antes de dibujar las tarjetas,
+  pero si la consulta falla, `loading` queda en `false` y se dibuja igual. El usuario lo nota
+  porque los goles aparecen vacíos. Pero si vuelve a cargar todo y guarda, pisa lo que tenía.
+  Lo que correspondería es un `Common/ErrorMessage` con reintentar, como en el resto de la app.
 
 ## 5. Deuda de TypeScript y tests
 
