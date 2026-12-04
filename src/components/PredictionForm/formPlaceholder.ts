@@ -17,9 +17,9 @@ import type { Round } from '../../types/domain'
  * Lo que muestra la pantalla mientras no hay nada que pronosticar.
  *
  * `skeleton` se distingue de `loading` porque no tapa la pantalla: cuando lo unico
- * que falta son los partidos, las fechas ya estan y el selector se puede mostrar,
- * asi que el esqueleto va donde van a ir las tarjetas y el resto de la pantalla
- * queda en su lugar. `loading` es el spinner de pantalla completa, para cuando
+ * que falta son los partidos o los pronosticos, las fechas ya estan y el selector se
+ * puede mostrar, asi que el esqueleto va donde van a ir las tarjetas y el resto de la
+ * pantalla queda en su lugar. `loading` es el spinner de pantalla completa, para cuando
  * todavia no hay ni fechas y no hay nada que dibujar alrededor.
  */
 export type FormPlaceholder =
@@ -31,11 +31,13 @@ export const getFormPlaceholder = ({
   roundsLoading,
   rounds,
   matchesLoading,
+  predictionsLoading,
   selectedRound,
 }: {
   roundsLoading?: boolean
   rounds?: Round[] | null
   matchesLoading?: boolean
+  predictionsLoading?: boolean
   selectedRound?: number | null
 }): FormPlaceholder | null => {
   if (roundsLoading) {
@@ -52,7 +54,13 @@ export const getFormPlaceholder = ({
 
   // Las fechas ya llegaron, asi que el selector se puede dibujar: lo unico que
   // falta son las tarjetas de los partidos, y ese hueco lo llena el esqueleto.
-  if (matchesLoading) {
+  //
+  // Los pronosticos tambien se esperan, aunque las tarjetas se podrian dibujar sin
+  // ellos: una tarjeta que se monta sin saber que hay guardado siembra el
+  // clasificado por penales con el local, y cuando lo guardado llega ya no lo pisa.
+  // Segun que consulta resolviera primero, al recargar se veia la eleccion del
+  // usuario o el local, y guardar en ese estado la sobreescribia.
+  if (matchesLoading || predictionsLoading) {
     return { type: 'skeleton' }
   }
 
