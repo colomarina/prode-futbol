@@ -113,5 +113,8 @@ export const queryKeys = {
 
   espnPreview: (tournamentId: TournamentId) => [tournamentId ?? null, 'espn', 'preview'],
 
+  /** Diferencias entre los puntos guardados y los que da la regla (admin). */
+  scoreCheck: (tournamentId: TournamentId) => [tournamentId ?? null, 'score-check'],
+
   teams: () => [null, 'teams'],
 }

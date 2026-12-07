@@ -92,5 +92,27 @@ intenta esa primero, cayendo a la legacy si falla.
 
 - **Políticas RLS**: no capturadas en este snapshot. Para ver cuáles hay y qué restringen,
   consultar `pg_policies` en el schema `public`.
-- **Triggers**: el cálculo de puntos (`predictions.points` y `round_scores.total_points`) ocurre
-  server-side, pero no está documentado si es por trigger sobre `matches` o dentro de una RPC.
+
+## Cálculo de puntos
+
+Lo hace el trigger `update_points_on_match_result` (`AFTER UPDATE ON matches`, función
+`update_prediction_points`). Cuando un partido queda `is_finished` con marcador, recalcula
+`predictions.points` de ese partido y rehace `round_scores` de toda la fecha.
+
+- **Una sola regla**: `prediction_points(...)` = `calculate_points(...)` + 1 si es playoff y se
+  acertó el clasificado (también cuando el marcador tiene ganador). La usan el trigger,
+  `admin_verify_scores` y `admin_recalculate_scores`.
+- **Lock por (torneo, fecha)**: el trigger toma un advisory lock transaccional antes de calcular.
+  Sin él, dos resultados de la misma fecha guardados a la vez se pisaban el total (pasó en
+  clausura-2026, fecha 19).
+- **Verificar y recalcular**: `admin_verify_scores(p_tournament_id)` solo lee y devuelve las
+  diferencias por fecha y jugador; `admin_recalculate_scores(p_tournament_id)` reescribe solo lo
+  que difiere. Las dos exigen `is_admin()`. Sus versiones internas (`_score_differences`,
+  `_recalculate_scores`) no tienen permiso de ejecución para los clientes.
+- El trigger **no** borra puntos si a un partido se le saca el resultado; el recálculo sí (sin
+  resultado, `points` queda en `NULL`).
+- Se borraron `recalculate_round`, `recalculate_round_scores`, `reset_round` y
+  `update_predictions_on_match_finished`: no filtraban por torneo y usaban una clave única que ya
+  no existe.
+
+SQL completo en `docs/sql/2026-12-07_puntos_verificacion_y_carrera.sql`.

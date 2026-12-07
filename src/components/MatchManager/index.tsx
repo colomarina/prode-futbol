@@ -8,6 +8,7 @@ import { getRoundDisplayName } from '../../utils/roundLabels'
 import { canLoadResult, RESULT_LOAD_DELAY_HOURS } from '../../utils/matchTiming'
 import MatchResult from './MatchResult'
 import LoadedResultRow from './LoadedResultRow'
+import ScoreCheck from './ScoreCheck'
 import PageHeader from '../Common/PageHeader'
 import { getPendingResultsRoundNumber, splitByResult } from '../../utils/adminResults'
 import styles from './MatchManager.module.css'
@@ -90,31 +91,37 @@ export default function MatchManager() {
       return
     }
 
-    const results = await Promise.all(
-      validMatches.map(async match => {
-        const values = resultValues[match.id]
-        const home = parseInt(values.home, 10)
-        const away = parseInt(values.away, 10)
+    // Uno por uno y no con `Promise.all`. Cada resultado dispara el trigger que
+    // rehace el total de la fecha, y dos en paralelo se pisaban: cada uno sumaba
+    // sin ver los puntos del otro y el último dejaba un total viejo (clausura-2026,
+    // fecha 19, tres jugadores en 0). El trigger ahora toma un lock por fecha y ya
+    // no depende de esto, pero no hay motivo para competir: son pocos partidos.
+    const results = []
+    for (const match of validMatches) {
+      const values = resultValues[match.id]
+      const home = parseInt(values.home, 10)
+      const away = parseInt(values.away, 10)
 
-        let qualifierTeamId = null
-        if (match.is_playoff) {
-          if (home > away) {
-            qualifierTeamId = match.home_team_id
-          } else if (away > home) {
-            qualifierTeamId = match.away_team_id
-          } else {
-            qualifierTeamId = values.qualifier || match.qualifier_team_id || match.home_team_id
-          }
+      let qualifierTeamId = null
+      if (match.is_playoff) {
+        if (home > away) {
+          qualifierTeamId = match.home_team_id
+        } else if (away > home) {
+          qualifierTeamId = match.away_team_id
+        } else {
+          qualifierTeamId = values.qualifier || match.qualifier_team_id || match.home_team_id
         }
+      }
 
-        return updateMatch(match.id, {
+      results.push(
+        await updateMatch(match.id, {
           home_score: home,
           away_score: away,
           is_finished: true,
           ...(match.is_playoff ? { qualifier_team_id: qualifierTeamId } : {}),
         })
-      })
-    )
+      )
+    }
 
     const successCount = results.filter(result => !result.error).length
     const errorCount = results.filter(result => result.error).length
@@ -265,6 +272,8 @@ export default function MatchManager() {
           </form>
         )
       ) : null}
+
+      <ScoreCheck tournamentId={activeTournament?.id} rounds={rounds} />
 
       {/* Toast notifications */}
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}

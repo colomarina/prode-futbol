@@ -34,6 +34,7 @@ export type Database = {
           status: string | null
           tournament_id: string | null
         }
+        ComputedFields: never
         Insert: {
           away_score?: number | null
           away_team_id: string
@@ -113,6 +114,7 @@ export type Database = {
           tournament_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           allocated_amount: number
           created_at?: string
@@ -167,6 +169,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -203,6 +206,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           away_prediction: number
           created_at?: string | null
@@ -251,6 +255,7 @@ export type Database = {
           role: string | null
           username: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string | null
@@ -279,6 +284,7 @@ export type Database = {
           tournament_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           entry_fee_amount?: number
@@ -324,6 +330,7 @@ export type Database = {
           updated_by: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           has_paid?: boolean
@@ -423,6 +430,7 @@ export type Database = {
           tournament_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           round_number: number
@@ -501,6 +509,7 @@ export type Database = {
           tournament_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           closes_at?: string | null
           created_at?: string | null
@@ -541,6 +550,7 @@ export type Database = {
           source: string
           team_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           external_id: string
@@ -573,6 +583,7 @@ export type Database = {
           name: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -600,6 +611,7 @@ export type Database = {
           type: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -633,6 +645,7 @@ export type Database = {
           tournament_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -700,21 +713,22 @@ export type Database = {
       }
       world_cup_bonus_scores: {
         Row: {
-          breakdown: Json
+          breakdown: NonNullable<Json>
           calculated_at: string
           total_points: number
           tournament_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          breakdown?: Json
+          breakdown?: NonNullable<Json>
           calculated_at?: string
           total_points?: number
           tournament_id: string
           user_id: string
         }
         Update: {
-          breakdown?: Json
+          breakdown?: NonNullable<Json>
           calculated_at?: string
           total_points?: number
           tournament_id?: string
@@ -787,6 +801,7 @@ export type Database = {
           updated_at: string
           will_there_be_hat_trick: boolean | null
         }
+        ComputedFields: never
         Insert: {
           argentina_stage?: string | null
           best_debutant_team_id?: string | null
@@ -945,6 +960,7 @@ export type Database = {
           user_id: string
           will_there_be_hat_trick: boolean | null
         }
+        ComputedFields: never
         Insert: {
           argentina_stage?: string | null
           best_debutant_team_id?: string | null
@@ -1088,6 +1104,7 @@ export type Database = {
           team_id: string
           tournament_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1128,6 +1145,7 @@ export type Database = {
           total_points: number | null
           username: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       general_leaderboard_by_tournament: {
@@ -1140,6 +1158,7 @@ export type Database = {
           tournament_id: string | null
           username: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "round_scores_tournament_id_fkey"
@@ -1158,6 +1177,7 @@ export type Database = {
           total_points: number | null
           username: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       round_leaderboard: {
@@ -1168,17 +1188,42 @@ export type Database = {
           total_points: number | null
           username: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
     Functions: {
+      _lock_round_scores: {
+        Args: { p_round_number: number; p_tournament_id: string }
+        Returns: undefined
+      }
+      _recalculate_scores: { Args: { p_tournament_id: string }; Returns: Json }
+      _refresh_round_scores: {
+        Args: { p_round_number: number; p_tournament_id: string }
+        Returns: undefined
+      }
       _round_collides_with_other_tournament: {
         Args: { p_round_number: number; p_tournament_id: string }
         Returns: boolean
       }
+      _score_differences: {
+        Args: { p_tournament_id: string }
+        Returns: {
+          expected_total: number
+          round_number: number
+          stored_total: number
+          user_id: string
+          username: string
+          wrong_predictions: number
+        }[]
+      }
       admin_lock_world_cup_predictions: {
         Args: { p_tournament_id: string }
         Returns: undefined
+      }
+      admin_recalculate_scores: {
+        Args: { p_tournament_id: string }
+        Returns: Json
       }
       admin_set_world_cup_lock: {
         Args: { p_enabled: boolean; p_lock_at: string; p_tournament_id: string }
@@ -1240,6 +1285,17 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      admin_verify_scores: {
+        Args: { p_tournament_id: string }
+        Returns: {
+          expected_total: number
+          round_number: number
+          stored_total: number
+          user_id: string
+          username: string
+          wrong_predictions: number
+        }[]
+      }
       calculate_points: {
         Args: {
           away_pred: number
@@ -1251,7 +1307,7 @@ export type Database = {
       }
       can_predict: { Args: { match_id: string }; Returns: boolean }
       get_all_round_financial_summaries: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           collected_amount: number
           difference_amount: number
@@ -1286,7 +1342,7 @@ export type Database = {
         Args: { p_round_number: number; p_tournament_id: string }
         Returns: boolean
       }
-      get_personal_stats: { Args: never; Returns: Json }
+      get_personal_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       get_personal_stats_by_tournament: {
         Args: { p_tournament_id: string }
         Returns: Json
@@ -1326,7 +1382,7 @@ export type Database = {
       }
       get_round_predictions_summary:
         | {
-            Args: never
+            Args: Record<PropertyKey, never>
             Returns: {
               missing_matches: number[]
               predicted_count: number
@@ -1384,12 +1440,19 @@ export type Database = {
           username: string
         }[]
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       normalize_prediction_text: { Args: { p_text: string }; Returns: string }
-      recalculate_round: { Args: { round_num: number }; Returns: Json }
-      recalculate_round_scores: {
-        Args: { p_round_number: number }
-        Returns: undefined
+      prediction_points: {
+        Args: {
+          p_away_pred: number
+          p_away_real: number
+          p_home_pred: number
+          p_home_real: number
+          p_is_playoff: boolean
+          p_qualifier_pred: string
+          p_qualifier_real: string
+        }
+        Returns: number
       }
       recalculate_world_cup_bonus: {
         Args: { p_tournament_id: string }
@@ -1428,7 +1491,6 @@ export type Database = {
         }
         Returns: undefined
       }
-      reset_round: { Args: { round_num: number }; Returns: Json }
       set_round_payment_status: {
         Args: { p_has_paid: boolean; p_round_number: number; p_user_id: string }
         Returns: undefined

@@ -129,7 +129,7 @@ Los `value` de `TournamentContext` y `ThemeContext` van con `useMemo` y sus func
 
 Tablas/vistas: `tournaments`, `rounds`, `matches`, `teams`, `team_external_ids`, `predictions`, `profiles`, `round_scores`, `general_leaderboard` (vista), `world_cup_*` (`teams`, `predictions`, `bonus_config`, `bonus_scores`, `official_results`).
 
-RPCs que usa el cliente: `get_personal_stats`, `get_tournament_leaderboard_with_bonus`, `get_round_predictions_summary_by_tournament[_v2]` (**la variante sin scope no existe en la base**: lo confirma el esquema generado), `upsert_world_cup_prediction`, `admin_set_world_cup_lock`, `admin_lock_world_cup_predictions`, `recalculate_world_cup_bonus`, `admin_sync_round`.
+RPCs que usa el cliente: `get_personal_stats`, `get_tournament_leaderboard_with_bonus`, `get_round_predictions_summary_by_tournament[_v2]` (**la variante sin scope no existe en la base**: lo confirma el esquema generado), `upsert_world_cup_prediction`, `admin_set_world_cup_lock`, `admin_lock_world_cup_predictions`, `recalculate_world_cup_bonus`, `admin_sync_round`, `admin_verify_scores`, `admin_recalculate_scores`.
 
 En Supabase existen además las RPCs de pagos y finanzas (`get_round_payments_status`, `register_payment`, `remove_round_allocation`, `upsert_round_finance`, `get_all_round_financial_summaries`, con sus variantes `_by_tournament`), pero **ya no las llama nadie**: los paneles que las usaban se borraron por no estar cableados.
 
@@ -139,7 +139,9 @@ En Supabase existen además las RPCs de pagos y finanzas (`get_round_payments_st
 
 **Ordenamiento de tablas**: `src/utils/ranking.ts` (`compareByPoints`, `assignPositions`) es la única forma de ordenar un ranking. Lo usan `useLeaderboard` y las dos agregaciones de `usePersonalStats`. Si una pantalla nueva ordena por su cuenta, va a mostrar posiciones distintas ante empates.
 
-El scoring **no se calcula en el cliente**: los puntos llegan de `round_scores` / RPCs (triggers o funciones en Supabase). No hay migraciones ni SQL en este repo, pero sí un snapshot del esquema en `docs/supabase-schema.md` (tablas, CHECK constraints y qué valores acepta cada campo de estado). No incluye RLS ni triggers.
+El scoring **no se calcula en el cliente**: lo hace el trigger `update_prediction_points` sobre `matches`, con la regla en la función SQL `prediction_points` (detalle en `docs/supabase-schema.md`, sección "Cálculo de puntos"). El repo no corre migraciones: `docs/supabase-schema.md` es un snapshot del esquema (tablas, CHECK constraints, valores de cada estado; sin RLS) y `docs/sql/` guarda el SQL aplicado a mano, como registro.
+
+**Verificar puntos** (`/admin/partidos`, al final; `MatchManager/ScoreCheck` + `useScoreCheck`): compara lo guardado con lo que da la regla en todo el torneo y, si hay diferencias, ofrece recalcular. Nació del bug de la fecha 19 del clausura-2026: dos resultados guardados en paralelo se pisaron el total de la fecha. El trigger ahora toma un lock por (torneo, fecha) y el panel guarda los resultados uno por uno; **no volver a `Promise.all` para escrituras a `matches`**.
 
 ### Reglas de dominio en el cliente
 
