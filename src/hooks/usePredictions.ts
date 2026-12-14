@@ -105,11 +105,12 @@ export const usePredictions = (
    * fecha real del partido, y tenerla ahi daba a entender que la capa de datos
    * protegia el cierre de pronosticos cuando en realidad no corria nunca.
    *
-   * Quien protege el cutoff hoy es el filtro de `PredictionForm`
-   * (`matches.filter(canPredictMatch)`), evaluado al momento de guardar. La base no
-   * lo valida: las policies de `predictions` solo chequean `user_id = auth.uid()`.
-   * Si algun dia hace falta que sea una regla y no una convencion de la UI, el
-   * lugar es un trigger en `predictions`, no este hook.
+   * El cutoff lo protegen dos capas. La UI filtra con `canPredictMatch` (10 minutos
+   * antes, con el reloj del dispositivo). La base, con el trigger
+   * `guard_prediction_write`, descarta **sin error** la fila de un partido ya
+   * empezado y no deja escribir `points` (ver
+   * `docs/sql/2026-12-14_seguridad_pronosticos.sql`). Por eso el upsert hace
+   * `.select()`: lo guardado es lo que vuelve, y puede ser menos de lo enviado.
    */
   const batchUpsertMutation = useMutation({
     mutationFn: async (predictionsData: PredictionUpsertInput[]) => {

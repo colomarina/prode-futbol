@@ -18,7 +18,12 @@ import LoadingState from '../Common/LoadingState'
 import EmptyState from '../Common/EmptyState'
 import { canPredictMatch } from '../../utils/matchTiming'
 import { getFormPlaceholder } from './formPlaceholder'
-import { collectPredictionsToSave, findExpiredPredictions, getSaveToast } from './savePredictions'
+import {
+  collectPredictionsToSave,
+  countSaved,
+  findExpiredPredictions,
+  getSaveToast,
+} from './savePredictions'
 import type { PredictionFormValues } from './savePredictions'
 import type { ToastType } from '../Common/Toast'
 import type { Uuid } from '../../types/domain'
@@ -137,10 +142,13 @@ export default function PredictionForm() {
     }
 
     // Una sola llamada batch en lugar de múltiples individuales
-    const { error } = await batchUpsertPredictions(toSave)
+    const { data, error } = await batchUpsertPredictions(toSave)
+
+    // Lo que la base descartó por partido empezado cuenta como vencido.
+    const { savedCount, rejectedCount } = countSaved(toSave.length, data)
 
     setSaving(false)
-    setToast(getSaveToast({ savedCount: toSave.length, expiredCount: expired.length, error }))
+    setToast(getSaveToast({ savedCount, expiredCount: expired.length + rejectedCount, error }))
   }, [matches, predictionValues, predictionsByMatchId, batchUpsertPredictions, isReadOnly])
 
   /**

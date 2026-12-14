@@ -3,7 +3,8 @@
 Snapshot del esquema tomado el 2026-08-07 desde el panel de Supabase. **No es una migración** —
 el repo no tiene SQL versionado, este archivo es solo referencia. Si cambiás la base, actualizalo a mano.
 
-Lo que **no** está capturado acá: políticas RLS, triggers, y el cuerpo de las funciones/RPCs.
+Lo que **no** está capturado acá: el cuerpo de las funciones/RPCs. RLS y triggers están en
+"Políticas RLS y triggers", tomados de `pg_policies` / `pg_trigger` el 2026-12-14.
 
 ## Enums implícitos (CHECK constraints)
 
@@ -85,13 +86,41 @@ conectados a ninguna vista**.
 `general_leaderboard` es una vista (la usa `useLeaderboard` cuando no hay torneo activo).
 
 Las RPCs están inventariadas en `CLAUDE.md`. Varias existen en pares
-`nombre` / `nombre_by_tournament` — la segunda es la versión con scope de torneo y el cliente
-intenta esa primero, cayendo a la legacy si falla.
+`nombre` / `nombre_by_tournament` (la segunda, con scope de torneo). El cliente usa solo las
+variantes con scope y **nunca cae a la legacy**.
 
-## Pendiente de documentar
+## Políticas RLS y triggers
 
-- **Políticas RLS**: no capturadas en este snapshot. Para ver cuáles hay y qué restringen,
-  consultar `pg_policies` en el schema `public`.
+Inventario del 2026-12-14, después de `docs/sql/2026-12-14_seguridad_pronosticos.sql`. Para
+volver a tomarlo: `select * from pg_policies where schemaname = 'public'`.
+
+**El trigger de puntos y el recálculo saltean RLS.** Son `SECURITY DEFINER` con dueño
+`postgres`, que tiene `BYPASSRLS` y es dueño de las tablas (ninguna tiene `FORCE RLS`). Por
+eso `round_scores` no necesita ninguna policy de escritura.
+
+| Tabla | Lectura | Escritura |
+|---|---|---|
+| `predictions` | Todos **+ RESTRICTIVE**: los propios, o los de partidos con `match_date <= now()` | INSERT y UPDATE del dueño. **RESTRICTIVE**: solo en torneos `active`. Además el trigger `trg_guard_prediction_write` |
+| `round_scores` | Todos | **Ninguna** desde la API |
+| `matches`, `teams`, `rounds` | Todos | Solo `is_admin()` |
+| `tournaments` | Todos | INSERT y UPDATE solo admin (por `profiles.role`) |
+| `profiles` | Todos | INSERT y UPDATE del dueño. El trigger `trg_prevent_profile_role_change` (BEFORE UPDATE) impide cambiarse el `role` |
+| `team_external_ids` | Solo admin | Solo por `admin_sync_round` |
+| `world_cup_predictions` | El dueño o el admin | INSERT y UPDATE del dueño si no está bloqueado (`world_cup_is_locked`) |
+| `world_cup_teams`, `world_cup_bonus_config`, `world_cup_bonus_scores`, `world_cup_official_results` | Todos | Solo `is_admin()` |
+| `payments`, `payment_allocations`, `round_finances`, `round_payments` | Admin. `round_finances` lo leen los autenticados; `round_payments`, el dueño | Solo admin |
+
+Triggers propios:
+
+| Tabla | Trigger | Qué hace |
+|---|---|---|
+| `auth.users` | `on_auth_user_created` | `handle_new_user`: crea el perfil copiando solo `username` y `full_name` de la metadata |
+| `matches` | `update_points_on_match_result` | Ver "Cálculo de puntos" |
+| `predictions` | `trg_guard_prediction_write` | Solo para escrituras de la API (`current_user` `authenticated`/`anon`): no deja escribir `points` y descarta sin error la fila de un partido ya empezado |
+| `profiles` | `trg_prevent_profile_role_change` | No deja cambiarse el `role` por la API |
+| `rounds` | `check_round_status_transition` | Valida transiciones de `status`. `check_single_open_round` está **deshabilitado** |
+| `world_cup_predictions` | `trg_validate_world_cup_prediction_teams` | Valida que los equipos sean del torneo |
+| varias | `*_updated_at` | Mantienen `updated_at` |
 
 ## Cálculo de puntos
 

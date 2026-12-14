@@ -79,25 +79,10 @@ describe('useRoundProgress', () => {
     })
   })
 
-  it('cae a la variante scopeada sin _v2 cuando la primera no existe', async () => {
-    mock = createSupabaseMock(
-      {},
-      {
-        [V2]: { data: null, error: { message: 'function does not exist' } },
-        [SCOPED]: { data: [FILA], error: null },
-      }
-    )
-    const useRoundProgress = await cargarHook()
-
-    const { result } = renderHook(() => useRoundProgress('t1', 4), { wrapper: createWrapper() })
-
-    await waitFor(() => expect(result.current.progress).toHaveLength(1))
-    expect(nombresLlamados()).toEqual([V2, SCOPED])
-  })
-
-  it('nunca cae a la variante sin scope de torneo', async () => {
-    // Es la regla del proyecto: los round_number se repiten entre torneos, así
-    // que la variante sin scope devolvería el progreso de otro torneo.
+  it('si la RPC falla, propaga el error sin probar otras variantes', async () => {
+    // La variante sin `_v2` no es SECURITY DEFINER: con la policy de lectura de
+    // `predictions` contaría solo los pronósticos propios, sin error. Y la sin
+    // scope mezclaría torneos. Ninguna de las dos es un fallback aceptable.
     mock = createSupabaseMock(
       {},
       {
@@ -111,13 +96,11 @@ describe('useRoundProgress', () => {
     const { result } = renderHook(() => useRoundProgress('t1', 4), { wrapper: createWrapper() })
 
     await waitFor(() => expect(result.current.error).toBeTruthy())
-    expect(nombresLlamados()).not.toContain(SIN_SCOPE)
+    expect(nombresLlamados()).toEqual([V2])
     expect(result.current.progress).toEqual([])
   })
 
-  it('una fecha sin jugadores corta la cadena en vez de reintentar', async () => {
-    // Un [] es una respuesta válida. Si la cadena mirara la truthiness de `data`
-    // en vez del error, seguiría probando la variante siguiente.
+  it('una fecha sin jugadores es una respuesta válida y no reintenta', async () => {
     mock = createSupabaseMock(
       {},
       { [V2]: { data: [], error: null }, [SCOPED]: { data: [FILA], error: null } }

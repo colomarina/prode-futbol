@@ -1,5 +1,11 @@
 import type { IsoDate, Match, Round } from '../types/domain'
 
+/**
+ * Cierre de pronósticos en la UI. La base corta recién al inicio del partido
+ * (trigger `guard_prediction_write`) **a propósito**: la UI usa el reloj del
+ * dispositivo, y estos minutos son el margen para que un reloj atrasado no pierda
+ * filas en silencio. No igualar los dos cortes.
+ */
 export const PREDICTION_CUTOFF_MINUTES = 10
 export const RESULT_LOAD_DELAY_HOURS = 2
 
