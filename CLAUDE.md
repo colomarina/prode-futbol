@@ -151,9 +151,20 @@ La app habla directo con Supabase con la clave pública: **cualquier guard del c
 
 **Ordenamiento de tablas**: `src/utils/ranking.ts` (`compareByPoints`, `assignPositions`) es la única forma de ordenar un ranking. Lo usan `useLeaderboard` y las dos agregaciones de `usePersonalStats`. Si una pantalla nueva ordena por su cuenta, va a mostrar posiciones distintas ante empates.
 
-El scoring **no se calcula en el cliente**: lo hace el trigger `update_prediction_points` sobre `matches`, con la regla en la función SQL `prediction_points` (detalle en `docs/supabase-schema.md`, sección "Cálculo de puntos"). El repo no corre migraciones: `docs/supabase-schema.md` es un snapshot del esquema (tablas, CHECK constraints, valores de cada estado; sin RLS) y `docs/sql/` guarda el SQL aplicado a mano, como registro.
+El scoring **no se calcula en el cliente**: lo hace el trigger `update_prediction_points` sobre `matches`, con la regla en la función SQL `prediction_points` (detalle en `docs/supabase-schema.md`, sección "Cálculo de puntos").
 
 **Verificar puntos** (`/admin/partidos`, al final; `MatchManager/ScoreCheck` + `useScoreCheck`): compara lo guardado con lo que da la regla en todo el torneo y, si hay diferencias, ofrece recalcular. Nació del bug de la fecha 19 del clausura-2026: dos resultados guardados en paralelo se pisaron el total de la fecha. El trigger ahora toma un lock por (torneo, fecha) y el panel guarda los resultados uno por uno; **no volver a `Promise.all` para escrituras a `matches`**.
+
+### Migraciones (`supabase/`)
+
+Desde el 14/12 los cambios de la base van **versionados en `supabase/migrations/`**:
+
+- **Un cambio es un archivo `supabase/migrations/<timestamp>_<nombre>.sql`**, con el rollback comentado al final, y se aplica con `apply_migration` (MCP de Supabase) **usando el mismo nombre**. `apply_migration` le pone su propio timestamp: después de aplicarlo, renombrar el archivo local al `version` que devuelve `list_migrations`, o `npx supabase migration list --remote` los va a mostrar desalineados.
+- **Antes de commitear, `npx supabase migration list --remote`** tiene que mostrar las mismas versiones local y remota.
+- **El historial empieza el 28/11** (las 5 primeras se bajaron con `migration fetch --remote`): lo anterior se aplicó desde el panel. `supabase/schema.sql` es la foto del esquema `public` al 14/12 (`npx supabase db dump --linked --schema public`); **no es una migración y no se aplica**. Al cambiar el esquema, regenerarla con el mismo comando.
+- `docs/sql/` es el registro de antes, con explicaciones largas y rollback: no se le suman archivos.
+- `docs/supabase-schema.md` resume lo que el generador de tipos no muestra (CHECKs, RLS, triggers).
+- **No usar `supabase db push` ni `supabase start`**: no hay entorno local y la base es la de producción. Los comandos del CLI que tocan la base remota llevan `--remote`/`--linked`; sin eso apuntan a un stack local que no existe.
 
 ### Reglas de dominio en el cliente
 

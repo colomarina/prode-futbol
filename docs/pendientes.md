@@ -60,8 +60,6 @@ Queda:
 - **CSP `img-src https:`** (`vercel.json`): achicarla a los hosts reales. Primero
   `select distinct substring(logo_url from '^https?://[^/]+') from teams;`, y lo mismo con
   `profiles.avatar_url`. Verificar en un preview de Vercel que no falte ningún escudo.
-- **Migraciones versionadas**: adoptar `supabase/migrations/` (`supabase db pull` arma la base
-  inicial). Hoy el SQL aplicado vive en `docs/sql/`.
 - **Opcional**: `trg_prevent_profile_role_change` cubre UPDATE y no INSERT, y `profiles` tiene
   policy de INSERT del dueño. No es explotable hoy, porque el perfil se crea en el alta y un
   segundo INSERT choca por PK. Pasarlo a `before insert or update` lo cierra del todo.
