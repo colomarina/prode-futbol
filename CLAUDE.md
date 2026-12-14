@@ -210,7 +210,7 @@ Desde el 14/12 los cambios de la base van **versionados en `supabase/migrations/
 - **Fase regular:** ESPN no trae número de fecha. Se deduce juntando, en hasta 10 días, partidos de equipos que todavía no juegan la fecha buscada. Solo se probó con fixtures.
 - **ESPN marca los partidos terminados con varios estados** (`STATUS_FULL_TIME`, `STATUS_FINAL_PEN`, `STATUS_FINAL_AET`). Por eso se usa `status.type.completed` y no el nombre del estado.
 - **En `RoundManager` el importador va fuera del ternario** "fecha en juego / sin fecha". Al confirmar la pantalla cambia de rama, y si el importador estuviera adentro, React lo montaría de nuevo y se perderían la vista previa y el aviso.
-- **Cómo se prueba:** en `test-sandbox`, con datos reales copiados del torneo en curso. Lo que falta probar está en `docs/pendientes.md`, punto 2.
+- **Cómo se prueba:** en `test-sandbox`, con datos reales copiados del torneo en curso. Validado en producción con los playoffs del Clausura 2026, final incluida; los límites conocidos están en `docs/pendientes.md`, punto 2.
 
 ### Estilos
 

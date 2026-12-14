@@ -29,8 +29,8 @@ Nada de esta lista bloquea nada. Cada punto dice qué es y si conviene hacerlo.
 
 | # | Qué | Tipo | Riesgo si no se hace |
 | --- | --- | --- | --- |
-| 1 | [Seguridad: lo que queda](#1-seguridad-lo-que-queda) | config | bajo: lo grave se cerró el 14/12 |
-| 2 | [Importador de ESPN: limitaciones conocidas](#2-importador-de-espn-limitaciones-conocidas) | limitación | bajo: la vista previa frena lo que no reconoce |
+| 1 | [Seguridad: lo que queda](#1-seguridad-lo-que-queda) | config | bajo: solo opcionales |
+| 2 | [Importador de ESPN: limitaciones conocidas](#2-importador-de-espn-limitaciones-conocidas) | limitación | nulo: validado en producción |
 | 3 | [Esquema: lo que queda](#3-esquema-lo-que-queda) | SQL | nulo: prolijidad |
 | 4 | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas) | producto | nulo |
 | 5 | [Deuda de TypeScript y tests](#5-deuda-de-typescript-y-tests) | código | nulo: no cambia comportamiento |
@@ -50,16 +50,16 @@ transacciones con `ROLLBACK` como `test-colo` y como admin):
 - Los pronósticos ajenos se ven recién con el partido empezado.
 - Sin acceso anónimo a las RPC `SECURITY DEFINER`; `search_path` fijo en todas.
 
+**Contraseña mínima de 8** (14/12): configurada en Supabase Auth y exigida también por el
+cliente al registrarse y al cambiarla (`MIN_PASSWORD_LENGTH` en `Login/authViews.ts`). Si se
+cambia, cambiar los dos.
+
 **Ya estaba bien** (inventario del 14/12): las RPC `admin_*` chequean `is_admin()`,
 `handle_new_user` no copia `role` de la metadata y el bonus del Mundial no deja leer respuestas
 ajenas ni escribir con el bloqueo puesto.
 
 Queda:
 
-- **Contraseña mínima de 8 en Supabase**: el cliente ya exige 8 al registrarse y al cambiarla
-  (`MIN_PASSWORD_LENGTH` en `Login/authViews.ts`, desde el 14/12), pero quien manda es Auth →
-  Providers → Email → *Minimum password length*. Si el panel sigue en 6, un `fetch` directo a la
-  API crea una contraseña de 6.
 - **Leaked password protection**: requiere el plan Pro de Supabase (el proyecto está en Free). El
   Security Advisor lo va a seguir marcando.
 - **Opcional**: `trg_prevent_profile_role_change` cubre UPDATE y no INSERT, y `profiles` tiene
@@ -73,15 +73,19 @@ Queda:
 
 ## 2. Importador de ESPN: limitaciones conocidas
 
-**Terminado y en uso en producción desde el 30/11.** Importó los cuartos, las semis (fecha 19)
-y la final del Clausura (fecha 20, el 08/12, lo que confirmó el slug `final` de
-`utils/espnImport/stage.ts`). Cómo funciona: `CLAUDE.md`, "Importador de ESPN".
+**Terminado y validado en producción.** Importó los cuartos, las semis (fecha 19) y la final del
+Clausura (fecha 20, el 08/12), y funcionó bien de punta a punta: la final confirmó el slug
+`final` de `utils/espnImport/stage.ts`, la última etapa que faltaba ver. Cómo funciona:
+`CLAUDE.md`, "Importador de ESPN".
 
-Lo que sigue son límites aceptados del diseño, no tareas:
+Al arrancar el torneo nuevo, sumarlo a `ESPN_SOURCES` (`config/espn.config.ts`): sin entrada no
+aparece el botón.
 
-- **Al arrancar el torneo nuevo**: sumarlo a `ESPN_SOURCES` (`config/espn.config.ts`) y probar
-  la fase regular en el sandbox apenas ESPN publique el fixture. La deducción del número de
-  fecha (hasta 10 días, equipos que todavía no juegan esa fecha) solo se probó con fixtures.
+Lo que sigue son límites aceptados del diseño, no tareas. Se miran solo si alguno molesta:
+
+- **Fase regular**: en producción se usó solo en playoffs. La deducción del número de fecha
+  (hasta 10 días, equipos que todavía no juegan esa fecha) está cubierta por tests con fixtures;
+  la vista previa muestra todo antes de guardar, así que un error se ve antes de confirmar.
 - **Un partido postergado traba la búsqueda** (`target.ts`): el botón sigue buscando esa fecha,
   con el aviso "tiene partidos sin resultado", y no pasa a la siguiente. Se resuelve a mano.
 - **"Cerrado" no dice por qué** (`PreviewRow`): muestra el horario de ESPN y no el de la base.
