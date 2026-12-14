@@ -10,6 +10,7 @@ import type {
 import { supabase } from '../lib/supabase'
 import type { Profile, TablesUpdate, Uuid } from '../types/domain'
 import type { MutationResultWithData } from '../types/results'
+import { toMutationError } from '../utils/toMutationError'
 
 /** Los dos campos que el perfil deja editar desde la app. */
 export interface ProfileUpdates {
@@ -123,7 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (authError) throw authError
         return { data: authData, error: null }
       } catch (error) {
-        return { data: null, error }
+        return { data: null, error: toMutationError(error) }
       }
     },
     []
@@ -139,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) throw error
       return { data, error: null }
     } catch (error) {
-      return { data: null, error }
+      return { data: null, error: toMutationError(error) }
     }
   }, [])
 
@@ -184,7 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(data)
         return { data, error: null }
       } catch (error) {
-        return { data: null, error }
+        return { data: null, error: toMutationError(error) }
       }
     },
     [user]
@@ -198,7 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       return { data, error: null }
     } catch (error) {
-      return { data: null, error }
+      return { data: null, error: toMutationError(error) }
     }
   }, [])
 
@@ -213,7 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         return { data, error: null }
       } catch (error) {
-        return { data: null, error }
+        return { data: null, error: toMutationError(error) }
       }
     },
     []

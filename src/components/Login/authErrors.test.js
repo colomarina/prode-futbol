@@ -6,7 +6,7 @@ describe('toSpanishAuthError', () => {
     ['Invalid login credentials', 'Email o contraseña incorrectos.'],
     ['Email not confirmed', 'Todavía no confirmaste tu email.'],
     ['User already registered', 'Ese email ya está registrado.'],
-    ['Password should be at least 6 characters', 'La contraseña debe tener al menos 6 caracteres.'],
+    ['Password should be at least 8 characters', 'La contraseña debe tener al menos 8 caracteres.'],
   ])('traduce "%s"', (mensaje, esperado) => {
     expect(toSpanishAuthError({ message: mensaje })).toBe(esperado)
   })

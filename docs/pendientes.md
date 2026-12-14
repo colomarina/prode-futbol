@@ -19,7 +19,7 @@ rollback, en el historial de git: el último commit que los tiene es `eaac091`
 
 **Hoy no hay ningún torneo real en juego**: `clausura-2026` pasó a `finished` el 14/12 y el
 único `active` es `test-sandbox`. Es la ventana para lo que toca la base o el guardado sin riesgo
-de pisar una fecha en curso (punto 3). Al arrancar el torneo nuevo: crearlo en
+de pisar una fecha en curso. Al arrancar el torneo nuevo: crearlo en
 `tournaments`, sumar su paleta en `config/tournaments.config.ts` y su fuente en
 `ESPN_SOURCES` (punto 2).
 
@@ -29,7 +29,7 @@ Nada de esta lista bloquea nada. Cada punto dice qué es y si conviene hacerlo.
 | --- | --- | --- | --- |
 | 1 | [Seguridad: lo que queda](#1-seguridad-lo-que-queda) | config | bajo: lo grave se cerró el 14/12 |
 | 2 | [Importador de ESPN: limitaciones conocidas](#2-importador-de-espn-limitaciones-conocidas) | limitación | bajo: la vista previa frena lo que no reconoce |
-| 3 | [Limpieza de esquema](#3-limpieza-de-esquema) | SQL | nulo: prolijidad |
+| 3 | [Esquema: lo que queda](#3-esquema-lo-que-queda) | SQL | nulo: prolijidad |
 | 4 | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas) | producto | nulo |
 | 5 | [Deuda de TypeScript y tests](#5-deuda-de-typescript-y-tests) | código | nulo: no cambia comportamiento |
 | 6 | [Datos de prueba sueltos](#6-datos-de-prueba-sueltos) | base | nulo |
@@ -54,20 +54,17 @@ ajenas ni escribir con el bloqueo puesto.
 
 Queda:
 
-- **Contraseña**: mínimo 8 en Auth → Providers → Email, y en `Login/index.tsx:184` y
-  `UserProfile/index.tsx:113,247` (hoy 6). Prender *leaked password protection* (el Security
-  Advisor lo marca).
-- **CSP `img-src https:`** (`vercel.json`): achicarla a los hosts reales. Primero
-  `select distinct substring(logo_url from '^https?://[^/]+') from teams;`, y lo mismo con
-  `profiles.avatar_url`. Verificar en un preview de Vercel que no falte ningún escudo.
-- **Migraciones versionadas**: adoptar `supabase/migrations/` (`supabase db pull` arma la base
-  inicial). Hoy el SQL aplicado vive en `docs/sql/`.
+- **Contraseña mínima de 8 en Supabase**: el cliente ya exige 8 al registrarse y al cambiarla
+  (`MIN_PASSWORD_LENGTH` en `Login/authViews.ts`, desde el 14/12), pero quien manda es Auth →
+  Providers → Email → *Minimum password length*. Si el panel sigue en 6, un `fetch` directo a la
+  API crea una contraseña de 6.
+- **Leaked password protection**: requiere el plan Pro de Supabase (el proyecto está en Free). El
+  Security Advisor lo va a seguir marcando.
 - **Opcional**: `trg_prevent_profile_role_change` cubre UPDATE y no INSERT, y `profiles` tiene
   policy de INSERT del dueño. No es explotable hoy, porque el perfil se crea en el alta y un
   segundo INSERT choca por PK. Pasarlo a `before insert or update` lo cierra del todo.
 - El Advisor sigue marcando que los usuarios logueados pueden ejecutar funciones
   `SECURITY DEFINER`. Es esperado: todas las de admin y las de pagos chequean el rol adentro.
-  Las de pagos se van con la limpieza del punto 3.
 
 ## 2. Importador de ESPN: limitaciones conocidas
 
@@ -86,33 +83,24 @@ Lo que sigue son límites aceptados del diseño, no tareas:
   Mejor sería "Cerrado (cargado hoy 14:51)".
 - **El selector de equipo ofrece solo los equipos que ya juegan en el torneo**
   (`useEspnImport`): un equipo que se suma a mitad de torneo no se puede elegir.
-- **Cruce con el punto 3**: `admin_sync_round` escribe `matches.status`.
 
-## 3. Limpieza de esquema
+## 3. Esquema: lo que queda
 
-Nada de esto rompe nada hoy. Era la "entrega B" de la fase 9.
+**La limpieza se hizo el 14/12** (`supabase/migrations/20261214202115_limpieza_esquema.sql`, con
+rollback): `tournament_id` es `NOT NULL` en `matches` y `rounds`, `matches.status` ya no existe
+(`admin_sync_round` dejó de escribirla), y se borraron las vistas `general_leaderboard_by_tournament`,
+`leaderboard` y `round_leaderboard`, el trigger deshabilitado `check_single_open_round` con su
+función, `debug_match_update` y las dos `get_round_predictions_summary` sin scope.
+`calculate_points` **queda**: la llama `prediction_points`.
 
-- **`NOT NULL` en `matches.tournament_id` y `rounds.tournament_id`.** Siguen nullables al 14/12.
-  Lo más sano de la lista. Rollback trivial (`drop not null`).
-  ```sql
-  alter table public.matches alter column tournament_id set not null;
-  alter table public.rounds  alter column tournament_id set not null;
-  ```
-- **Borrar `matches.status`** (columna muerta: el cliente no la lee). Antes, confirmar en
-  `pg_depend` y en los cuerpos de función que nada la referencia. **`admin_sync_round` la
-  referencia**: inserta `status = 'pending'`, así que hay que sacarla de la RPC primero. Después `pnpm types:db` y
-  `pnpm typecheck`.
-- **Vistas sin uso** (`general_leaderboard_by_tournament`, `leaderboard`, `round_leaderboard`) y
-  **la superficie de pagos** (`payments`, `payment_allocations`, `round_payments`,
-  `round_finances` + sus funciones). Siguen todas al 14/12. `DROP` de alto riesgo: revisar
-  `pg_depend` antes. Si algún día se retoma la feature de pagos, ojo: `round_finances` y
-  `round_payments` no tienen `tournament_id`.
-- ~~Funciones viejas de puntos~~: **borradas el 07/12** (`cd7aacf`, SQL en
-  `docs/sql/2026-12-07_puntos_verificacion_y_carrera.sql`).
+Queda:
+
+- **La superficie de pagos** (`payments`, `payment_allocations`, `round_payments`,
+  `round_finances` y sus funciones) **se deja a propósito**: tiene datos reales (97 pagos, 142
+  registros por fecha y 10 finanzas al 14/12) y ninguna pantalla la usa. Si algún día se retoma
+  la feature, ojo: `round_payments` no tiene `tournament_id`.
 - **Reducir `docs/supabase-schema.md`** a lo que el generador no cubre. RLS y triggers ya
   están volcados (14/12); lo que sobra son las tablas, que repite `types/database.ts`.
-- ~~Índices en `matches` y `round_scores` por torneo y fecha~~: **ya existen**
-  (`idx_matches_tournament_round`, `idx_round_scores_tournament_round`).
 
 ## 4. Decisiones de producto chicas
 
@@ -142,31 +130,17 @@ No cambia comportamiento ni aspecto. Se hace cuando haya ganas.
 | Flag | Errores |
 | --- | --- |
 | `strictPropertyInitialization` | 0 propios (exige `strictNullChecks`: se prende junto con ella) |
-| `useUnknownInCatchVariables` | 11 |
 | `noImplicitAny` | 82 (eran 100) |
-| `strictNullChecks` | 127 |
+| `strictNullChecks` | 126 |
 
-Ir flag por flag, de menor a mayor: `useUnknownInCatchVariables` es una tarde. `noImplicitAny` y
-`strictNullChecks` bajan solas al tocar archivos por otra razón. Una parte de los de
+`useUnknownInCatchVariables` se prendió el 14/12 (los `catch` pasan por `utils/toMutationError`).
+`noImplicitAny` y `strictNullChecks` bajan solas al tocar archivos por otra razón. Una parte de los de
 `strictNullChecks` son los argumentos de las RPC del bonus del Mundial declarados no nullables:
 se arreglan en la base, no peleándolos desde TypeScript.
 
-**Tests:** los 74 archivos siguen en `.js`. Migrarlos es trabajo de fixtures (un fixture parcial
+**Tests:** los 76 archivos siguen en `.js`. Migrarlos es trabajo de fixtures (un fixture parcial
 falla por propiedades faltantes), así que va junto con `strictNullChecks`, con factories que
 armen objetos completos.
-
-**Renombres de convención** (los cinco siguen al 14/12). Van en un commit propio:
-
-- `LeaderBoard/LeadboardHeader/`: le falta la "er".
-- `LeaderBoard` vs `LeaderboardRow` vs `useLeaderboard`: tres capitalizaciones del mismo nombre.
-- `Navigation/Sidebar/Views/`: carpeta plural con un solo hijo.
-- `TournamentSelector/TournamentCard.tsx`: archivo plano donde el resto usa `Componente/index.tsx`.
-- `.gitignore` mantiene `!src/config/*.config.js`, que quedó vestigial (el archivo es `.ts`).
-
-En Windows un cambio de capitalización a secas no lo ve git: `git mv` en dos pasos o
-`git mv --force`.
-
-También: `src/hooks/useWorldCupBonus.ts` cita `docs/pruebas-fase-3b.md`, que ya no existe.
 
 ## 6. Datos de prueba sueltos
 
@@ -175,14 +149,9 @@ También: `src/hooks/useWorldCupBonus.ts` cita `docs/pruebas-fase-3b.md`, que ya
 - `test-vacio` sigue en `finished` (quedó así para probar A2). Se puede devolver a `active`.
 - `test-sandbox`, fecha 7: 4 partidos a futuro (ya pasados) y 4 pronósticos del admin, de la
   fase 8. El rollback está al final de `docs/sandbox-partidos-futuros.sql`.
-- `test-sandbox`, fechas 18 a 20, de la prueba del importador (28 y 30/11):
-  - la 18 son los octavos del Clausura copiados;
-  - la 19 son los cuartos, importados de ESPN, con resultados cargados a mano;
-  - la 20 son las semis, importadas.
-
-  La final ya se importó en producción, así que no hacen falta. Se borran con un `delete` de
-  `matches` y de `rounds` de esas tres fechas. El alias de Gimnasia que se guardó en la prueba
-  (`team_external_ids`, ESPN `9`) **no es dato de prueba**: vale para todos los torneos.
+- Las fechas 18 a 20 de `test-sandbox` (prueba del importador) se borraron el 14/12
+  (`supabase/migrations/20261214202126_limpieza_sandbox.sql`). El alias de Gimnasia
+  (`team_external_ids`, ESPN `9`) quedó: no es dato de prueba, vale para todos los torneos.
 
 ---
 

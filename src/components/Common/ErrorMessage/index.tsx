@@ -10,7 +10,7 @@ interface ErrorMessageProps {
 /**
  * El aviso de error con su botón de reintentar.
  *
- * Vivía dentro de `LeaderBoard`, que era la única pantalla de la app con un botón
+ * Vivía dentro de `Leaderboard`, que era la única pantalla de la app con un botón
  * de reintentar: el resto mostraba el texto del error y nada más, teniendo el
  * `refetch` del hook a mano. Por eso subió a `Common`.
  *

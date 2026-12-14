@@ -6,7 +6,7 @@ import { MENU_ITEMS } from './menu.config'
 import { filterVisibleTournaments } from '../../../utils/tournamentAccess'
 import HamburgerButton from './HamburgerButton'
 import TournamentDrawer from './TournamentDrawer'
-import MainMenuView from './Views/MainMenuView'
+import MainMenuView from './MainMenuView'
 import type { MenuItem } from './menu.config'
 
 export default function Sidebar({

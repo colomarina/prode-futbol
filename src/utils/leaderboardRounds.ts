@@ -53,7 +53,7 @@ export function hasPlayoffMatches(matchesMeta: MatchMeta[] = []): boolean {
  * Una fecha del selector.
  *
  * Ojo con el `id`: **no** es el uuid de la fila, es la clave que usa el dropdown
- * (`valueKey="id"` en `LeadboardHeader`), y vale lo mismo que `round_number`. Al
+ * (`valueKey="id"` en `LeaderboardHeader`), y vale lo mismo que `round_number`. Al
  * armar la opción se pisa el uuid, y de ahí el `Omit`: tiparlo como
  * `Round & { id: number }` es imposible, que es exactamente cómo se descubrió.
  *

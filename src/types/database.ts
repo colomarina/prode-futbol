@@ -31,8 +31,7 @@ export type Database = {
           playoff_stage: string | null
           qualifier_team_id: string | null
           round_number: number
-          status: string | null
-          tournament_id: string | null
+          tournament_id: string
         }
         ComputedFields: never
         Insert: {
@@ -51,8 +50,7 @@ export type Database = {
           playoff_stage?: string | null
           qualifier_team_id?: string | null
           round_number: number
-          status?: string | null
-          tournament_id?: string | null
+          tournament_id: string
         }
         Update: {
           away_score?: number | null
@@ -70,8 +68,7 @@ export type Database = {
           playoff_stage?: string | null
           qualifier_team_id?: string | null
           round_number?: number
-          status?: string | null
-          tournament_id?: string | null
+          tournament_id?: string
         }
         Relationships: [
           {
@@ -361,28 +358,7 @@ export type Database = {
             foreignKeyName: "round_payments_updated_by_fkey"
             columns: ["updated_by"]
             isOneToOne: false
-            referencedRelation: "general_leaderboard_by_tournament"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "round_payments_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "leaderboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "round_payments_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
             referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "round_payments_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "round_leaderboard"
             referencedColumns: ["id"]
           },
           {
@@ -396,28 +372,7 @@ export type Database = {
             foreignKeyName: "round_payments_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "general_leaderboard_by_tournament"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "round_payments_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "leaderboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "round_payments_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
             referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "round_payments_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "round_leaderboard"
             referencedColumns: ["id"]
           },
         ]
@@ -471,28 +426,7 @@ export type Database = {
             foreignKeyName: "round_scores_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "general_leaderboard_by_tournament"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "round_scores_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "leaderboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "round_scores_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
             referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "round_scores_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "round_leaderboard"
             referencedColumns: ["id"]
           },
         ]
@@ -506,7 +440,7 @@ export type Database = {
           opens_at: string | null
           round_number: number
           status: string | null
-          tournament_id: string | null
+          tournament_id: string
           updated_at: string | null
         }
         ComputedFields: never
@@ -518,7 +452,7 @@ export type Database = {
           opens_at?: string | null
           round_number: number
           status?: string | null
-          tournament_id?: string | null
+          tournament_id: string
           updated_at?: string | null
         }
         Update: {
@@ -529,7 +463,7 @@ export type Database = {
           opens_at?: string | null
           round_number?: number
           status?: string | null
-          tournament_id?: string | null
+          tournament_id?: string
           updated_at?: string | null
         }
         Relationships: [
@@ -678,28 +612,7 @@ export type Database = {
             foreignKeyName: "world_cup_bonus_config_locked_by_fkey"
             columns: ["locked_by"]
             isOneToOne: false
-            referencedRelation: "general_leaderboard_by_tournament"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_bonus_config_locked_by_fkey"
-            columns: ["locked_by"]
-            isOneToOne: false
-            referencedRelation: "leaderboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_bonus_config_locked_by_fkey"
-            columns: ["locked_by"]
-            isOneToOne: false
             referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_bonus_config_locked_by_fkey"
-            columns: ["locked_by"]
-            isOneToOne: false
-            referencedRelation: "round_leaderboard"
             referencedColumns: ["id"]
           },
           {
@@ -753,28 +666,7 @@ export type Database = {
             foreignKeyName: "world_cup_bonus_scores_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "general_leaderboard_by_tournament"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_bonus_scores_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "leaderboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_bonus_scores_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
             referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_bonus_scores_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "round_leaderboard"
             referencedColumns: ["id"]
           },
         ]
@@ -884,28 +776,7 @@ export type Database = {
             foreignKeyName: "world_cup_official_results_published_by_fkey"
             columns: ["published_by"]
             isOneToOne: false
-            referencedRelation: "general_leaderboard_by_tournament"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_official_results_published_by_fkey"
-            columns: ["published_by"]
-            isOneToOne: false
-            referencedRelation: "leaderboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_official_results_published_by_fkey"
-            columns: ["published_by"]
-            isOneToOne: false
             referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_official_results_published_by_fkey"
-            columns: ["published_by"]
-            isOneToOne: false
-            referencedRelation: "round_leaderboard"
             referencedColumns: ["id"]
           },
           {
@@ -1071,28 +942,7 @@ export type Database = {
             foreignKeyName: "world_cup_predictions_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "general_leaderboard_by_tournament"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_predictions_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "leaderboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_predictions_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
             referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_predictions_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "round_leaderboard"
             referencedColumns: ["id"]
           },
         ]
@@ -1142,49 +992,6 @@ export type Database = {
           full_name: string | null
           id: string | null
           rounds_played: number | null
-          total_points: number | null
-          username: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
-      general_leaderboard_by_tournament: {
-        Row: {
-          avatar_url: string | null
-          full_name: string | null
-          id: string | null
-          rounds_played: number | null
-          total_points: number | null
-          tournament_id: string | null
-          username: string | null
-        }
-        ComputedFields: never
-        Relationships: [
-          {
-            foreignKeyName: "round_scores_tournament_id_fkey"
-            columns: ["tournament_id"]
-            isOneToOne: false
-            referencedRelation: "tournaments"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      leaderboard: {
-        Row: {
-          full_name: string | null
-          id: string | null
-          rounds_played: number | null
-          total_points: number | null
-          username: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
-      round_leaderboard: {
-        Row: {
-          full_name: string | null
-          id: string | null
-          round_number: number | null
           total_points: number | null
           username: string | null
         }
@@ -1379,30 +1186,6 @@ export type Database = {
           username: string
         }[]
       }
-      get_round_predictions_summary:
-        | {
-            Args: Record<PropertyKey, never>
-            Returns: {
-              missing_matches: number[]
-              predicted_count: number
-              progress: number
-              round_number: number
-              total_matches: number
-              user_id: string
-              user_name: string
-            }[]
-          }
-        | {
-            Args: { round_num: number }
-            Returns: {
-              missing_matches: number[]
-              predicted_count: number
-              progress: number
-              total_matches: number
-              user_id: string
-              user_name: string
-            }[]
-          }
       get_round_predictions_summary_by_tournament_v2: {
         Args: { p_round_num: number; p_tournament_id: string }
         Returns: {

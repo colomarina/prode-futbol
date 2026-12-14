@@ -1,3 +1,5 @@
+import { PASSWORD_TOO_SHORT } from './authViews'
+
 /**
  * Traducción de los errores de Supabase Auth a algo que se pueda leer.
  *
@@ -14,7 +16,7 @@ const TRANSLATIONS = [
   ['invalid login credentials', 'Email o contraseña incorrectos.'],
   ['email not confirmed', 'Todavía no confirmaste tu email.'],
   ['already registered', 'Ese email ya está registrado.'],
-  ['password should be at least', 'La contraseña debe tener al menos 6 caracteres.'],
+  ['password should be at least', PASSWORD_TOO_SHORT],
   ['for security purposes', 'Ya enviamos un enlace hace poco. Esperá unos minutos para reenviar.'],
 ]
 

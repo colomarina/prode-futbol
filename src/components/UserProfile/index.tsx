@@ -4,6 +4,8 @@ import { useAuth } from '../../contexts/AuthContext'
 import TextInput from '../Common/TextInput'
 import PasswordInput from '../Common/PasswordInput'
 import Toast from '../Common/Toast'
+import { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT } from '../Login/authViews'
+import { toMutationError } from '../../utils/toMutationError'
 import styles from './UserProfile.module.css'
 
 const MIN_USERNAME_LENGTH = 3
@@ -100,7 +102,7 @@ export default function UserProfile() {
         type: 'success',
       })
     } catch (updateError) {
-      setError(updateError.message)
+      setError(toMutationError(updateError).message)
     } finally {
       setSavingProfile(false)
     }
@@ -110,8 +112,8 @@ export default function UserProfile() {
     event.preventDefault()
     setError('')
 
-    if (newPassword.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres.')
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setError(PASSWORD_TOO_SHORT)
       return
     }
 
@@ -145,7 +147,7 @@ export default function UserProfile() {
         type: 'success',
       })
     } catch (passwordError) {
-      setError(passwordError.message)
+      setError(toMutationError(passwordError).message)
     } finally {
       setSavingPassword(false)
     }
@@ -243,8 +245,8 @@ export default function UserProfile() {
                 id="new-password"
                 value={newPassword}
                 onChange={event => setNewPassword(event.target.value)}
-                placeholder="Mínimo 6 caracteres"
-                minLength={6}
+                placeholder={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres`}
+                minLength={MIN_PASSWORD_LENGTH}
                 required
               />
             </div>
@@ -258,7 +260,7 @@ export default function UserProfile() {
                 value={confirmPassword}
                 onChange={event => setConfirmPassword(event.target.value)}
                 placeholder="Repetí la nueva contraseña"
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
                 required
               />
             </div>

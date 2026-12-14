@@ -17,6 +17,7 @@ import {
   hasErrors,
   formatCountdown,
   EMPTY_FIELD_ERRORS,
+  MIN_PASSWORD_LENGTH,
 } from './authViews'
 import styles from './Login.module.css'
 
@@ -181,7 +182,7 @@ export default function Login() {
                   value={values.password}
                   onChange={event => setField('password', event.target.value)}
                   required
-                  minLength={6}
+                  minLength={config.createsPassword ? MIN_PASSWORD_LENGTH : undefined}
                 />
               )}
             </FormField>
