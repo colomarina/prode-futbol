@@ -105,6 +105,23 @@ export const findExpiredPredictions = <T extends PartidoGuardable>({
     )
   })
 
+/**
+ * Cuántos pronósticos guardó de verdad la base y cuántos descartó.
+ *
+ * La base descarta **sin error** las filas de partidos ya empezados (trigger
+ * `guard_prediction_write`), así que lo guardado es lo que volvió del upsert y no lo
+ * enviado. Pasa cuando el reloj del dispositivo está atrasado más que el margen de
+ * la UI. Sin `returned` (no hubo respuesta) se asume lo enviado: el error, si lo hay,
+ * lo informa el toast por su lado.
+ */
+export const countSaved = (
+  sentCount: number,
+  returned: readonly unknown[] | null | undefined
+): { savedCount: number; rejectedCount: number } => {
+  const savedCount = returned ? Math.min(returned.length, sentCount) : sentCount
+  return { savedCount, rejectedCount: sentCount - savedCount }
+}
+
 /** El tono del toast, que es el de `Common/Toast`. */
 type ToastType = 'success' | 'warning' | 'error'
 

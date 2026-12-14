@@ -1305,7 +1305,6 @@ export type Database = {
         }
         Returns: number
       }
-      can_predict: { Args: { match_id: string }; Returns: boolean }
       get_all_round_financial_summaries: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1404,18 +1403,6 @@ export type Database = {
               user_name: string
             }[]
           }
-      get_round_predictions_summary_by_tournament: {
-        Args: { p_round_num?: number; p_tournament_id: string }
-        Returns: {
-          missing_matches: number[]
-          predicted_count: number
-          progress: number
-          round_number: number
-          total_matches: number
-          user_id: string
-          user_name: string
-        }[]
-      }
       get_round_predictions_summary_by_tournament_v2: {
         Args: { p_round_num: number; p_tournament_id: string }
         Returns: {

@@ -20,50 +20,38 @@ export interface PlayerProgress {
 const EMPTY_PROGRESS: PlayerProgress[] = []
 
 /**
- * Las dos variantes con scope de torneo, en orden de preferencia.
+ * La única RPC del progreso.
  *
- * Se prueban en cadena porque no todas las bases tienen la `_v2`. Las dos
- * filtran por torneo, así que la cadena es segura: lo que **no** se hace es caer
- * a `get_round_predictions_summary`, que no filtra. Los `round_number` se
- * repiten entre torneos, así que esa variante le mostraba al admin el progreso
- * de los jugadores de otro torneo como si fuera de este.
+ * Tiene que ser `SECURITY DEFINER`: cuenta los pronósticos de todos en partidos que
+ * todavía no empezaron, y la policy `predictions_select_propias_o_partido_empezado`
+ * se los oculta a cualquier lectura normal, incluida la del admin. Antes había una
+ * cadena que caía a `get_round_predictions_summary_by_tournament` (sin `_v2`); esa
+ * no era `SECURITY DEFINER` y con la policy habría contado solo los propios **sin
+ * dar error**, así que se borró de la base y de acá (14/12). Tampoco se cae nunca a
+ * una variante sin scope de torneo: los `round_number` se repiten entre torneos.
  */
-export const SCOPED_RPC_NAMES = [
-  'get_round_predictions_summary_by_tournament_v2',
-  'get_round_predictions_summary_by_tournament',
-] as const
+const PROGRESS_RPC = 'get_round_predictions_summary_by_tournament_v2'
 
 /**
- * Lo que devuelven las dos RPC, **derivado del esquema generado** en vez de escrito
- * a mano: las dos declaran la misma forma.
+ * Lo que devuelve la RPC, **derivado del esquema generado** en vez de escrito a mano.
  *
  * Escribirlo a mano ya salió mal una vez: se había tipado `missing_matches` como
  * un número cuando es `number[]` —los números de los partidos que faltan, que es
  * lo que `PlayerProgressRow` lista— y el compilador lo marcó.
  */
-type ProgressRow = Fn<'get_round_predictions_summary_by_tournament_v2'>['Returns'][number]
+type ProgressRow = Fn<typeof PROGRESS_RPC>['Returns'][number]
 
 const fetchScopedProgress = async (
   tournamentId: Uuid,
   roundNumber: number
 ): Promise<ProgressRow[]> => {
-  let lastError = null
+  const { data, error } = await supabase.rpc(PROGRESS_RPC, {
+    p_tournament_id: tournamentId,
+    p_round_num: roundNumber,
+  })
 
-  for (const rpcName of SCOPED_RPC_NAMES) {
-    const attempt = await supabase.rpc(rpcName, {
-      p_tournament_id: tournamentId,
-      p_round_num: roundNumber,
-    })
-
-    // Se corta por la ausencia de error y no por la truthiness de `data`: una
-    // fecha sin jugadores devuelve `[]`, que es una respuesta válida y tiene que
-    // cortar la cadena en vez de reintentar con la variante siguiente.
-    if (!attempt.error) return attempt.data || []
-
-    lastError = attempt.error
-  }
-
-  throw lastError || new Error('No se pudo consultar el progreso de la fecha')
+  if (error) throw error
+  return data || []
 }
 
 const toPlayerProgress = (rows: ProgressRow[], roundNumber: number): PlayerProgress[] =>

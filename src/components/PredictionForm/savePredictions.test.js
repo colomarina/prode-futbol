@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { collectPredictionsToSave, findExpiredPredictions, getSaveToast } from './savePredictions'
+import {
+  collectPredictionsToSave,
+  countSaved,
+  findExpiredPredictions,
+  getSaveToast,
+} from './savePredictions'
 import { PREDICTION_CUTOFF_MINUTES } from '../../utils/matchTiming'
 
 const AHORA = new Date('2026-08-13T20:00:00.000Z')
@@ -191,5 +196,33 @@ describe('getSaveToast', () => {
     expect(getSaveToast({ savedCount: 2, expiredCount: 3 }).message).toBe(
       '2 pronósticos guardados correctamente. Otros 3 quedaron afuera porque venció el plazo.'
     )
+  })
+})
+
+describe('countSaved', () => {
+  it('si volvió todo lo enviado, no hay descartados', () => {
+    expect(countSaved(3, [{}, {}, {}])).toEqual({ savedCount: 3, rejectedCount: 0 })
+  })
+
+  it('lo que la base descartó por partido empezado cuenta como rechazado', () => {
+    // El trigger devuelve NULL para esas filas: el upsert no da error, solo
+    // devuelve menos filas.
+    expect(countSaved(3, [{}])).toEqual({ savedCount: 1, rejectedCount: 2 })
+  })
+
+  it('si la base descartó todo, no se guardó nada', () => {
+    expect(countSaved(2, [])).toEqual({ savedCount: 0, rejectedCount: 2 })
+  })
+
+  it('sin respuesta asume lo enviado (el error lo informa el toast)', () => {
+    expect(countSaved(2, null)).toEqual({ savedCount: 2, rejectedCount: 0 })
+  })
+
+  it('combinado con el toast, un descarte de la base se avisa como vencido', () => {
+    const { savedCount, rejectedCount } = countSaved(3, [{}, {}])
+    expect(getSaveToast({ savedCount, expiredCount: rejectedCount })).toEqual({
+      message: '2 pronósticos guardados correctamente. Otro quedó afuera porque venció el plazo.',
+      type: 'warning',
+    })
   })
 })
