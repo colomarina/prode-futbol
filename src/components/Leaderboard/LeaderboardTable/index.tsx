@@ -3,7 +3,7 @@ import LeaderboardRow from '../LeaderboardRow'
 import EmptyState from '../EmptyState'
 import { TABLE_COLUMNS } from '../leaderboard.config'
 import type { LeaderboardEntry } from '../../../hooks/useLeaderboard'
-import type { LeaderboardSelection } from '../LeadboardHeader'
+import type { LeaderboardSelection } from '../LeaderboardHeader'
 import type { ViewPredictionsRequest } from '../LeaderboardRow'
 
 interface LeaderboardTableProps {

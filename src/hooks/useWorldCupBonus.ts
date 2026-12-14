@@ -19,8 +19,7 @@ import type { MutationError } from './types'
  * y el único torneo `world_cup` de la base (`mundial-2026`) está `finished`, o sea
  * que las escrituras de admin no se pueden ejercitar sin tocar datos reales.
  *
- * Lo que quedó sin probar, cuando haya que retomarlo (ver la sección 5 de
- * `docs/pruebas-fase-3b.md`):
+ * Lo que quedó sin probar, cuando haya que retomarlo:
  *   - que el formulario de bonus cargue con los valores ya guardados
  *   - guardar una respuesta y que persista al recargar (`upsert_world_cup_prediction`)
  *   - el bloqueo desde el panel admin (`admin_set_world_cup_lock`,

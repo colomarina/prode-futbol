@@ -1,6 +1,6 @@
-import logOut from '../../../../../assets/logout.svg'
-import Spinner from '../../../../Common/Spinner'
-import type { MenuItem } from '../../menu.config'
+import logOut from '../../../../assets/logout.svg'
+import Spinner from '../../../Common/Spinner'
+import type { MenuItem } from '../menu.config'
 import styles from './MainMenuView.module.css'
 
 export default function MainMenuView({

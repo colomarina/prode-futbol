@@ -1,13 +1,13 @@
 import Skeleton from '../../Common/Skeleton'
 import { TableHeader } from '../LeaderboardTable'
 import { TABLE_COLUMNS } from '../leaderboard.config'
-import type { LeaderboardSelection } from '../LeadboardHeader'
+import type { LeaderboardSelection } from '../LeaderboardHeader'
 
 /**
  * La tabla de posiciones mientras carga.
  *
  * Reemplaza al spinner que ocupaba la pantalla entera. Antes, mientras cargaba, no
- * se veia ni el selector de fecha: `LeaderBoard` devolvia el `LoadingState` en vez
+ * se veia ni el selector de fecha: `Leaderboard` devolvia el `LoadingState` en vez
  * de todo su contenido, asi que al llegar los datos aparecian de golpe el header,
  * el selector y la tabla, y la pagina saltaba.
  *

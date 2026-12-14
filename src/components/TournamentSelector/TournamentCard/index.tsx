@@ -1,5 +1,5 @@
-import { getTournamentConfig } from '../../config/tournaments.config'
-import type { Tournament } from '../../types/domain'
+import { getTournamentConfig } from '../../../config/tournaments.config'
+import type { Tournament } from '../../../types/domain'
 import styles from './TournamentCard.module.css'
 
 const STATUS_LABELS: Record<string, string> = {

@@ -147,22 +147,9 @@ No cambia comportamiento ni aspecto. Se hace cuando haya ganas.
 `strictNullChecks` son los argumentos de las RPC del bonus del Mundial declarados no nullables:
 se arreglan en la base, no peleándolos desde TypeScript.
 
-**Tests:** los 74 archivos siguen en `.js`. Migrarlos es trabajo de fixtures (un fixture parcial
+**Tests:** los 76 archivos siguen en `.js`. Migrarlos es trabajo de fixtures (un fixture parcial
 falla por propiedades faltantes), así que va junto con `strictNullChecks`, con factories que
 armen objetos completos.
-
-**Renombres de convención** (los cinco siguen al 14/12). Van en un commit propio:
-
-- `LeaderBoard/LeadboardHeader/`: le falta la "er".
-- `LeaderBoard` vs `LeaderboardRow` vs `useLeaderboard`: tres capitalizaciones del mismo nombre.
-- `Navigation/Sidebar/Views/`: carpeta plural con un solo hijo.
-- `TournamentSelector/TournamentCard.tsx`: archivo plano donde el resto usa `Componente/index.tsx`.
-- `.gitignore` mantiene `!src/config/*.config.js`, que quedó vestigial (el archivo es `.ts`).
-
-En Windows un cambio de capitalización a secas no lo ve git: `git mv` en dos pasos o
-`git mv --force`.
-
-También: `src/hooks/useWorldCupBonus.ts` cita `docs/pruebas-fase-3b.md`, que ya no existe.
 
 ## 6. Datos de prueba sueltos
 

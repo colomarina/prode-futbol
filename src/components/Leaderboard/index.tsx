@@ -4,11 +4,11 @@ import { useRounds } from '../../hooks/useRounds'
 import { useMatchesMeta } from '../../hooks/useMatchesMeta'
 import { useTournament } from '../../contexts/TournamentContext'
 import { getLeaderboardRounds } from '../../utils/leaderboardRounds'
-import LeaderboardHeader from './LeadboardHeader'
+import LeaderboardHeader from './LeaderboardHeader'
 import LeaderboardTable from './LeaderboardTable'
 import LeaderboardTableSkeleton from './LeaderboardTableSkeleton'
 import ErrorMessage from '../Common/ErrorMessage'
-import type { LeaderboardSelection } from './LeadboardHeader'
+import type { LeaderboardSelection } from './LeaderboardHeader'
 import type { ViewPredictionsRequest } from './LeaderboardRow'
 
 export default function Leaderboard({

@@ -4,7 +4,7 @@ import { POSITION_CONFIG } from '../leaderboard.config'
 import type { PositionConfig } from '../leaderboard.config'
 import InfoButton from '../../Common/InfoButton'
 import type { LeaderboardEntry } from '../../../hooks/useLeaderboard'
-import type { LeaderboardSelection } from '../LeadboardHeader'
+import type { LeaderboardSelection } from '../LeaderboardHeader'
 
 /** Lo que pide la fila para abrir los pronósticos de un jugador. */
 export interface ViewPredictionsRequest {

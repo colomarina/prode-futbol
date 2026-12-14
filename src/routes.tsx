@@ -22,7 +22,7 @@ import {
 
 const PredictionForm = lazy(() => import('./components/PredictionForm'))
 const AllPredictions = lazy(() => import('./components/AllPredictions'))
-const Leaderboard = lazy(() => import('./components/LeaderBoard'))
+const Leaderboard = lazy(() => import('./components/Leaderboard'))
 const InfoPage = lazy(() => import('./components/InfoPage'))
 const Playoffs = lazy(() => import('./components/Playoffs'))
 const MatchManager = lazy(() => import('./components/MatchManager'))
