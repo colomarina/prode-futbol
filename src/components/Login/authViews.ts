@@ -7,12 +7,27 @@
  * etiqueta del botón. Con la tabla acá, agregar o cambiar una vista es tocar un
  * solo lugar.
  */
+/**
+ * Largo mínimo de una contraseña nueva. Tiene que coincidir con *Minimum password
+ * length* de Supabase Auth: el cliente avisa antes de mandar, pero el que manda es
+ * Supabase.
+ *
+ * Se exige solo al crear una contraseña (registro y cambio desde el perfil), nunca
+ * al ingresar: quien se registró cuando el mínimo era 6 tiene que poder seguir
+ * entrando con la que tiene.
+ */
+export const MIN_PASSWORD_LENGTH = 8
+
+export const PASSWORD_TOO_SHORT = `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`
+
 export const AUTH_VIEWS = {
   login: {
     subtitle: 'Ingresá a tu cuenta',
     action: 'Ingresar',
     loadingAction: 'Cargando...',
     needsPassword: true,
+    // Ingresar con una contraseña que ya existe: no se le exige el mínimo.
+    createsPassword: false,
     needsProfile: false,
   },
   signup: {
@@ -20,6 +35,7 @@ export const AUTH_VIEWS = {
     action: 'Registrarse',
     loadingAction: 'Cargando...',
     needsPassword: true,
+    createsPassword: true,
     // Nombre del equipo y nombre completo: solo al registrarse.
     needsProfile: true,
   },
@@ -28,6 +44,7 @@ export const AUTH_VIEWS = {
     action: 'Enviar enlace de recuperación',
     loadingAction: 'Enviando enlace...',
     needsPassword: false,
+    createsPassword: false,
     needsProfile: false,
   },
 }
@@ -81,6 +98,9 @@ export const validateAuthForm = (
 
   if (!email?.trim()) errors.email = 'Ingresá tu email.'
   if (config.needsPassword && !password?.trim()) errors.password = 'Ingresá tu contraseña.'
+  else if (config.createsPassword && (password?.length ?? 0) < MIN_PASSWORD_LENGTH) {
+    errors.password = PASSWORD_TOO_SHORT
+  }
 
   if (config.needsProfile) {
     if (!username?.trim()) errors.username = 'Ingresá el nombre del equipo.'

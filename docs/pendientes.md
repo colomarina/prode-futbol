@@ -54,18 +54,17 @@ ajenas ni escribir con el bloqueo puesto.
 
 Queda:
 
-- **Contraseña**: mínimo 8 en Auth → Providers → Email, y en `Login/index.tsx:184` y
-  `UserProfile/index.tsx:113,247` (hoy 6). Prender *leaked password protection* (el Security
-  Advisor lo marca).
-- **CSP `img-src https:`** (`vercel.json`): achicarla a los hosts reales. Primero
-  `select distinct substring(logo_url from '^https?://[^/]+') from teams;`, y lo mismo con
-  `profiles.avatar_url`. Verificar en un preview de Vercel que no falte ningún escudo.
+- **Contraseña mínima de 8 en Supabase**: el cliente ya exige 8 al registrarse y al cambiarla
+  (`MIN_PASSWORD_LENGTH` en `Login/authViews.ts`, desde el 14/12), pero quien manda es Auth →
+  Providers → Email → *Minimum password length*. Si el panel sigue en 6, un `fetch` directo a la
+  API crea una contraseña de 6.
+- **Leaked password protection**: requiere el plan Pro de Supabase (el proyecto está en Free). El
+  Security Advisor lo va a seguir marcando.
 - **Opcional**: `trg_prevent_profile_role_change` cubre UPDATE y no INSERT, y `profiles` tiene
   policy de INSERT del dueño. No es explotable hoy, porque el perfil se crea en el alta y un
   segundo INSERT choca por PK. Pasarlo a `before insert or update` lo cierra del todo.
 - El Advisor sigue marcando que los usuarios logueados pueden ejecutar funciones
   `SECURITY DEFINER`. Es esperado: todas las de admin y las de pagos chequean el rol adentro.
-  Las de pagos se van con la limpieza del punto 3.
 
 ## 2. Importador de ESPN: limitaciones conocidas
 
@@ -140,12 +139,11 @@ No cambia comportamiento ni aspecto. Se hace cuando haya ganas.
 | Flag | Errores |
 | --- | --- |
 | `strictPropertyInitialization` | 0 propios (exige `strictNullChecks`: se prende junto con ella) |
-| `useUnknownInCatchVariables` | 11 |
 | `noImplicitAny` | 82 (eran 100) |
-| `strictNullChecks` | 127 |
+| `strictNullChecks` | 126 |
 
-Ir flag por flag, de menor a mayor: `useUnknownInCatchVariables` es una tarde. `noImplicitAny` y
-`strictNullChecks` bajan solas al tocar archivos por otra razón. Una parte de los de
+`useUnknownInCatchVariables` se prendió el 14/12 (los `catch` pasan por `utils/toMutationError`).
+`noImplicitAny` y `strictNullChecks` bajan solas al tocar archivos por otra razón. Una parte de los de
 `strictNullChecks` son los argumentos de las RPC del bonus del Mundial declarados no nullables:
 se arreglan en la base, no peleándolos desde TypeScript.
 

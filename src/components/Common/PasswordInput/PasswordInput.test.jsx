@@ -44,15 +44,15 @@ describe('PasswordInput', () => {
         id="nueva"
         value=""
         onChange={() => {}}
-        placeholder="Mínimo 6 caracteres"
-        minLength={6}
+        placeholder="Mínimo 8 caracteres"
+        minLength={8}
         required
       />
     )
 
-    const input = screen.getByPlaceholderText('Mínimo 6 caracteres')
+    const input = screen.getByPlaceholderText('Mínimo 8 caracteres')
     expect(input).toHaveAttribute('id', 'nueva')
-    expect(input).toHaveAttribute('minlength', '6')
+    expect(input).toHaveAttribute('minlength', '8')
     expect(input).toBeRequired()
   })
 

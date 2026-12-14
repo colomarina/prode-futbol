@@ -5,6 +5,7 @@ import { queryKeys } from '../lib/queryKeys'
 import { useAuth } from '../contexts/AuthContext'
 import type { Match, Prediction, TeamSummary, Uuid } from '../types/domain'
 import type { MutationError, PredictionUpsertInput } from './types'
+import { toMutationError } from '../utils/toMutationError'
 
 const PREDICTION_WITH_MATCH = `
   *,
@@ -157,7 +158,7 @@ export const usePredictions = (
         const result = await mutation.mutateAsync(variables)
         return { data: result, error: null }
       } catch (error) {
-        return { data: null, error }
+        return { data: null, error: toMutationError(error) }
       }
     },
     [userId]

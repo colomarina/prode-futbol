@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { queryKeys } from '../lib/queryKeys'
 import type { MatchWithTeams, TablesInsert, TablesUpdate, Uuid } from '../types/domain'
 import type { MutationResult, MutationResultWithData } from './types'
+import { toMutationError } from '../utils/toMutationError'
 
 const MATCH_WITH_TEAMS = `
   *,
@@ -101,7 +102,7 @@ export const useMatches = (roundNumber: number | null = null, tournamentId: Uuid
         const created = await createMutation.mutateAsync(matchData)
         return { data: created, error: null }
       } catch (error) {
-        return { data: null, error }
+        return { data: null, error: toMutationError(error) }
       }
     },
     [createMutation]
@@ -116,7 +117,7 @@ export const useMatches = (roundNumber: number | null = null, tournamentId: Uuid
         const updated = await updateMutation.mutateAsync({ matchId, updates })
         return { data: updated, error: null }
       } catch (error) {
-        return { data: null, error }
+        return { data: null, error: toMutationError(error) }
       }
     },
     [updateMutation]
@@ -128,7 +129,7 @@ export const useMatches = (roundNumber: number | null = null, tournamentId: Uuid
         await deleteMutation.mutateAsync(matchId)
         return { error: null }
       } catch (error) {
-        return { error }
+        return { error: toMutationError(error) }
       }
     },
     [deleteMutation]

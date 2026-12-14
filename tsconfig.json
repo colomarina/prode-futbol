@@ -18,22 +18,22 @@
     "allowJs": true,
     "checkJs": false,
 
-    // `strict` es un paraguas de ocho flags. Con `src` ya migrado, cuatro de esas
-    // ocho **no cuestan nada**: dan cero errores hoy, así que se prenden para que
-    // no puedan volver atrás. Las otras cuatro son la deuda que falta, medida:
+    // `strict` es un paraguas de ocho flags. Cinco ya están prendidas: dan cero
+    // errores, así que no pueden volver atrás. Las otras tres son la deuda que
+    // falta, medida el 14/12:
     //
-    //   strictNullChecks             132 errores
-    //   noImplicitAny                100
-    //   useUnknownInCatchVariables    12
-    //   strictPropertyInitialization   1
+    //   strictNullChecks             126 errores
+    //   noImplicitAny                 82
+    //   strictPropertyInitialization   0 propios, pero exige strictNullChecks
     //
-    // Prender `strict: true` de una son 241 errores en una sola tanda; conviene ir
-    // flag por flag, empezando por las dos chicas.
+    // Conviene ir flag por flag y no prender `strict: true` de una.
     "strict": false,
     "strictFunctionTypes": true,
     "strictBindCallApply": true,
     "noImplicitThis": true,
     "alwaysStrict": true,
+    // Prendida en diciembre: los `catch` pasan el error por `utils/toMutationError`.
+    "useUnknownInCatchVariables": true,
 
     // El build lo hace SWC, que borra los tipos sin chequearlos: `tsc` corre solo
     // para verificar (`pnpm typecheck`), nunca para emitir.
