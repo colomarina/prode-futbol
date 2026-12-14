@@ -113,7 +113,7 @@ export type RoundScore = Tables<'round_scores'>
  * PK = `auth.users.id`. `role === 'admin'` es lo que habilita administración.
  *
  * `full_name` es nullable, y varias pantallas lo muestran directo o lo comparan
- * contra listas de nombres (`SUSPENDED_PLAYERS`, `filterHiddenPlayers`).
+ * contra la lista de ocultos (`filterHiddenPlayers`).
  */
 export type Profile = Tables<'profiles'>
 

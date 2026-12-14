@@ -32,9 +32,9 @@ Nada de esta lista bloquea nada. Cada punto dice qué es y si conviene hacerlo.
 | 1 | [Seguridad: lo que queda](#1-seguridad-lo-que-queda) | config | bajo: solo opcionales |
 | 2 | [Importador de ESPN: limitaciones conocidas](#2-importador-de-espn-limitaciones-conocidas) | limitación | nulo: validado en producción |
 | 3 | [Esquema: lo que queda](#3-esquema-lo-que-queda) | SQL | nulo: prolijidad |
-| 4 | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas) | producto | nulo |
+| 4 | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas) | producto | nulo: queda solo `/admin/mundial` |
 | 5 | [Deuda de TypeScript y tests](#5-deuda-de-typescript-y-tests) | código | nulo: no cambia comportamiento |
-| 6 | [Datos de prueba sueltos](#6-datos-de-prueba-sueltos) | base | nulo |
+| 6 | [Bancos de prueba](#6-bancos-de-prueba) | referencia | nulo |
 
 ---
 
@@ -113,22 +113,22 @@ Queda:
 
 ## 4. Decisiones de producto chicas
 
-- **El `marginTop: 36px` de `MatchManager/MatchResult`** está duplicado en
-  `MatchHeader.module.css`: las dos tarjetas implementan por su cuenta el patrón "badge absoluto
-  arriba + contenido corrido". La regla del clasificado ya se unificó (`qualifier.ts` +
-  `Common/QualifierPicker`); falta este literal.
+Resueltas el 14/12:
+
+- **Suspendidos**: quedan **ocultos** (`constants/hiddenPlayers`). Se borró el código de
+  "jugador suspendido" de `LeaderboardRow`, que nunca se mostraba.
+- **El `36px` duplicado** pasó a un token, `--match-badge-offset` (`styles/tokens.css`), que usan
+  `MatchHeader`, `MatchManager/MatchResult` y el esqueleto de "Mis pronósticos".
+- **Área táctil del `InfoButton`**: 44×44 con un pseudo-elemento transparente, sin cambiar lo
+  que se ve (`InfoButton.module.css`).
+- **`QualifierPicker`**: un solo tab stop y flechas que eligen, como pide APG.
+- **El esqueleto de pronósticos no reserva lugar para los avisos**, a propósito: se dibuja antes
+  de tener los datos, y reservarlo siempre dejaría un hueco en el caso común.
+
+Queda:
+
 - **`/admin/mundial` nunca se abrió después de la fase 8**: `AdminRoute` exige torneo no
-  finalizado y el único Mundial está `finished`. Se mira cuando haya un Mundial activo.
-- **El globito del suspendido no se renderiza nunca**: `SUSPENDED_PLAYERS` son los mismos
-  nombres que dos grupos de `constants/hiddenPlayers`, y `useLeaderboard` filtra los ocultos.
-  Hay que decidir si esos jugadores van ocultos o suspendidos.
-- **El esqueleto de pronósticos queda corto en una fecha con avisos** (la tarjeta real crece).
-  Es de gusto: si molesta, se ajusta.
-- **El área táctil del `InfoButton`** es 39×32.5: pasa el mínimo WCAG (24) y no la
-  recomendación (44). Un intento de agrandarla sin cambiar lo visible se revirtió.
-- **`QualifierPicker` es un `radiogroup` con dos tab stops** en vez del tab stop único con
-  flechas que pide APG. No está roto. Se rediseñó el 17/11 (dos botones lado a lado) sin cambiar
-  esto.
+  finalizado y el único Mundial está `finished`. Se prueba con el próximo Mundial activo.
 
 ## 5. Deuda de TypeScript y tests
 
@@ -156,15 +156,17 @@ carga.
 falla por propiedades faltantes), así que va junto con `strictNullChecks`, con factories que
 armen objetos completos.
 
-## 6. Datos de prueba sueltos
+## 6. Bancos de prueba
 
-- Dos pronósticos de `test-colo` que RLS no le deja borrar al dueño: un `2-1` en `test-sandbox`
-  (fecha 6, partido 4, `id 10db5a14-…`) y un `7-7` en `mundial-2026`. Inocuos.
-- `test-vacio` sigue en `finished` (quedó así para probar A2). Se puede devolver a `active`.
-- `test-sandbox`, fecha 7: 4 partidos a futuro (ya pasados) y 4 pronósticos del admin, de la
-  fase 8. El rollback está al final de `docs/sandbox-partidos-futuros.sql`.
-- `test-sandbox` llega hasta la fecha 17 (las 18 a 20 se borraron el 14/12). El alias de
-  Gimnasia en `team_external_ids` (ESPN `9`) quedó a propósito: vale para todos los torneos.
+Los pronósticos sueltos de `test-colo` se borraron el 14/12
+(`supabase/migrations/…_limpieza_pronosticos_test_colo.sql`). Lo que queda es a propósito:
+
+- **`test-sandbox`** (activo): el torneo para probar escrituras. Su **fecha 7** es el banco del
+  guardado de pronósticos: se mueven sus horarios al futuro, se prueba y se restauran (receta al
+  principio de `docs/sandbox-partidos-futuros.sql`). Llega hasta la fecha 17. El alias de
+  Gimnasia en `team_external_ids` (ESPN `9`) vale para todos los torneos.
+- **`test-vacio`** (`finished`, 2 partidos): el banco del modo consulta, para probar un torneo
+  cerrado sin tocar uno real.
 
 ---
 

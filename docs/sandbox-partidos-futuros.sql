@@ -1,5 +1,19 @@
 -- Fecha 7 del Sandbox de pruebas, con partidos EN EL FUTURO.
 --
+-- **Estado al 14/12: la fecha 7 ya existe y queda como banco de pruebas del guardado.**
+-- Sus 4 partidos ya pasaron. Para volver a usarla no hace falta correr este script:
+-- alcanza con mover los horarios al futuro, probar y restaurarlos.
+--
+--   -- antes: anotar los horarios originales
+--   select id, match_number, match_date from matches
+--    where tournament_id = '1e7140a6-7b29-4cc8-81fd-dcf9c166192e' and round_number = 7;
+--   -- mover: + (now() - el más viejo) + 2 días, o un update por partido
+--   update matches set match_date = now() + interval '2 days' + (match_number * interval '30 minutes')
+--    where tournament_id = '1e7140a6-7b29-4cc8-81fd-dcf9c166192e' and round_number = 7;
+--   -- después: volver cada uno a su horario original con un update por id
+--
+-- El script de abajo es cómo se armó, por si hubiera que recrearla.
+--
 -- Para qué: todas las fechas del sandbox tienen partidos del 10 al 15 de agosto de
 -- 2026, así que `canPredictMatch()` da falso en todas y no hay una sola cajita
 -- editable. Sin eso no se puede probar un guardado real de pronósticos de punta a
@@ -116,7 +130,8 @@ where m.tournament_id = '1e7140a6-7b29-4cc8-81fd-dcf9c166192e'
 order by m.match_number;
 
 -- ---------------------------------------------------------------------------
--- ROLLBACK, si querés dejar el sandbox como estaba.
+-- ROLLBACK: solo si se quiere borrar la fecha 7 del todo (hoy se conserva a
+-- propósito como banco de pruebas).
 --
 -- El orden importa: primero los pronósticos que se hayan cargado sobre estos
 -- partidos, porque `predictions.match_id` los referencia.

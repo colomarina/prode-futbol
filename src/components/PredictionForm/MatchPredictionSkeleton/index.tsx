@@ -88,11 +88,11 @@ export default function MatchPredictionSkeleton({ cantidad }: { cantidad?: numbe
       {Array.from({ length: filas }, (_, indice) => (
         <div key={indice} className={cardStyles.card}>
           {/* El bloque de fecha y hora: los mismos margenes que `.meta` de
-              `MatchHeader`, incluido el `margin-top: 36px` que deja pasar por
-              debajo de los badges absolutos. */}
+              `MatchHeader`, incluido el `--match-badge-offset` que deja pasar
+              por debajo de los badges absolutos. */}
           <div
             style={{
-              marginTop: '36px',
+              marginTop: 'var(--match-badge-offset)',
               marginBottom: 'var(--space-lg)',
               height: ALTO_DE_LA_FECHA,
               display: 'flex',

@@ -70,4 +70,13 @@
   --z-backdrop: 1000;
   --z-modal: 1100;
   --z-toast: 9999;
+
+  /**
+   * El hueco que deja una tarjeta de partido para pasar por debajo de los badges
+   * absolutos de arriba (`top: var(--space-md)` más su alto). No es espaciado: sale
+   * de la geometría de esos badges, por eso no es un paso de la escala
+   * (`--space-2xl`, 32px, los pisa). Lo usan `MatchHeader`, `MatchManager/MatchResult`
+   * y el esqueleto de "Mis pronósticos": si cambian los badges, se cambia acá.
+   */
+  --match-badge-offset: 36px;
 }

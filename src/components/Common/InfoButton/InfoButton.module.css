@@ -1,0 +1,24 @@
+/*
+ * El botón mide 39×32.5: pasa el mínimo de WCAG 2.2 (24×24) pero no la
+ * recomendación de 44 de Apple y Material. Se agranda solo la zona que recibe el
+ * toque, con un pseudo-elemento transparente, para no cambiar cómo se ve ni el
+ * equilibrio de la tarjeta.
+ *
+ * El intento anterior (fase 8) se revirtió porque el área extra quedaba tapada por
+ * lo que se pinta encima. Acá el pseudo-elemento cuelga del botón, que es
+ * posicionado: queda dentro del mismo contexto de apilado que él.
+ */
+.button {
+  position: relative;
+}
+
+.button::after {
+  content: '';
+  position: absolute;
+  /*
+   * Un absoluto se mide desde el padding box, o sea **por dentro** del borde de 2px:
+   * el área parte de 35×28.5, no de 39×32.5. Con -8px -5px queda en 45×44.5.
+   * (Contar desde el borde exterior fue el error que dejaba el área en 39×38.5.)
+   */
+  inset: -8px -5px;
+}

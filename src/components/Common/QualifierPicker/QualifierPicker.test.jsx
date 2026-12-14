@@ -119,3 +119,67 @@ describe('QualifierPicker: texto de ayuda', () => {
     expect(screen.getByText('Otro texto')).toBeInTheDocument()
   })
 })
+
+describe('QualifierPicker: teclado (patrón radiogroup de APG)', () => {
+  it('tiene un solo tab stop: el equipo elegido', () => {
+    renderPicker({ selectedTeamId: VISITA.id })
+    const [local, visita] = screen.getAllByRole('radio')
+    expect(visita).toHaveAttribute('tabindex', '0')
+    expect(local).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('sin nada elegido, el tab stop es el primero', () => {
+    renderPicker({ selectedTeamId: null })
+    const [local, visita] = screen.getAllByRole('radio')
+    expect(local).toHaveAttribute('tabindex', '0')
+    expect(visita).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('Tab entra una sola vez al grupo', async () => {
+    render(
+      <>
+        <QualifierPicker
+          teams={[LOCAL, VISITA]}
+          selectedTeamId={LOCAL.id}
+          canPredict
+          onSelect={() => {}}
+        />
+        <button type="button">después</button>
+      </>
+    )
+    await userEvent.tab()
+    expect(screen.getByRole('radio', { name: /Argentina/ })).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'después' })).toHaveFocus()
+  })
+
+  it('las flechas mueven el foco y eligen, dando la vuelta', async () => {
+    const onSelect = vi.fn()
+    renderPicker({ onSelect })
+    const local = screen.getByRole('radio', { name: /Argentina/ })
+    const visita = screen.getByRole('radio', { name: /Brasil/ })
+
+    local.focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(visita).toHaveFocus()
+    expect(onSelect).toHaveBeenLastCalledWith(VISITA.id)
+
+    await userEvent.keyboard('{ArrowDown}')
+    expect(local).toHaveFocus()
+    expect(onSelect).toHaveBeenLastCalledWith(LOCAL.id)
+
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(visita).toHaveFocus()
+    await userEvent.keyboard('{ArrowUp}')
+    expect(local).toHaveFocus()
+    expect(onSelect).toHaveBeenCalledTimes(4)
+  })
+
+  it('bloqueado, las flechas no eligen nada', async () => {
+    const onSelect = vi.fn()
+    renderPicker({ isLocked: true, onSelect })
+    screen.getByRole('radio', { name: /Argentina/ }).focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+})

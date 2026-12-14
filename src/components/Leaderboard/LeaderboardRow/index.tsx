@@ -2,7 +2,6 @@ import IconButton from '../../Common/IconButton'
 import { memo } from 'react'
 import { POSITION_CONFIG } from '../leaderboard.config'
 import type { PositionConfig } from '../leaderboard.config'
-import InfoButton from '../../Common/InfoButton'
 import type { LeaderboardEntry } from '../../../hooks/useLeaderboard'
 import type { LeaderboardSelection } from '../LeaderboardHeader'
 
@@ -20,9 +19,6 @@ interface LeaderboardRowProps {
   onViewPredictions?: (request: ViewPredictionsRequest) => void
   selectedRound?: LeaderboardSelection
 }
-
-// Lista de jugadores suspendidos
-const SUSPENDED_PLAYERS = ['Geronimo Andres Garcia', 'Ezequiel Cordoba']
 
 const LeaderboardRow = memo(function LeaderboardRow({
   player,
@@ -97,8 +93,6 @@ const PositionCell = memo(function PositionCell({
 })
 
 const PlayerCell = memo(function PlayerCell({ player }: { player: LeaderboardEntry }) {
-  const isSuspended = SUSPENDED_PLAYERS.includes(player.full_name)
-
   return (
     <td style={{ padding: 'var(--space-md) var(--space-sm)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-sm)' }}>
@@ -107,7 +101,7 @@ const PlayerCell = memo(function PlayerCell({ player }: { player: LeaderboardEnt
             style={{
               fontSize: 'var(--font-size-md)',
               fontWeight: '600',
-              color: isSuspended ? 'var(--color-error)' : 'var(--color-text-primary)',
+              color: 'var(--color-text-primary)',
               marginBottom: 'var(--space-3xs)',
               textTransform: 'capitalize',
             }}
@@ -117,29 +111,13 @@ const PlayerCell = memo(function PlayerCell({ player }: { player: LeaderboardEnt
           <div
             style={{
               fontSize: 'var(--font-size-sm)',
-              color: isSuspended ? 'var(--color-error)' : 'var(--color-text-secondary)',
+              color: 'var(--color-text-secondary)',
               textTransform: 'capitalize',
             }}
           >
             {player.full_name}
           </div>
         </div>
-        {/*
-          Acá había un `position="top"` que **no existe** en `InfoButton` (la prop se
-          llama `placement`), así que el globito nunca se mostró arriba: quedaba en el
-          default, a la derecha. Se sacó, y no se tradujo a `placement="top"` por algo
-          más de fondo: **este bloque no se renderiza nunca**.
-
-          `SUSPENDED_PLAYERS` son "Geronimo Andres Garcia" y "Ezequiel Cordoba", y esos
-          dos nombres son también dos de los cinco grupos de `constants/hiddenPlayers`.
-          `useLeaderboard` filtra los ocultos en todas sus ramas, así que esas filas no
-          llegan hasta acá y `isSuspended` es siempre falso. Si algún día se los quiere
-          mostrar como suspendidos en vez de ocultarlos, primero hay que sacarlos de
-          `HIDDEN_PLAYER_TOKEN_GROUPS`.
-        */}
-        {isSuspended && (
-          <InfoButton message="Jugador suspendido" type="error" ariaLabel="Jugador suspendido" />
-        )}
       </div>
     </td>
   )
