@@ -318,10 +318,10 @@ begin
       end if;
     else
       insert into public.matches (tournament_id, round_number, match_number, home_team_id,
-        away_team_id, match_date, is_playoff, playoff_stage, status, is_finished, external_id)
+        away_team_id, match_date, is_playoff, playoff_stage, is_finished, external_id)
       values (p_tournament_id, p_round_number, (m->>'match_number')::int,
         (m->>'home_team_id')::uuid, (m->>'away_team_id')::uuid, v_new_date,
-        coalesce((m->>'is_playoff')::boolean, false), m->>'playoff_stage', 'pending', false,
+        coalesce((m->>'is_playoff')::boolean, false), m->>'playoff_stage', false,
         m->>'external_id');
       v_inserted := v_inserted + 1;
     end if;
@@ -497,21 +497,6 @@ END;$$;
 
 
 ALTER FUNCTION "public"."calculate_points"("home_pred" integer, "away_pred" integer, "home_real" integer, "away_real" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."debug_match_update"() RETURNS "trigger"
-    LANGUAGE "plpgsql"
-    SET "search_path" TO 'public, extensions'
-    AS $$
-BEGIN
-  RAISE LOG 'Match %: is_finished=%, home_score=%, away_score=%, round=%', 
-    NEW.id, NEW.is_finished, NEW.home_score, NEW.away_score, NEW.round_number;
-  RETURN NEW;
-END;
-$$;
-
-
-ALTER FUNCTION "public"."debug_match_update"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."fn_trigger_sync_payment_finance"() RETURNS "trigger"
@@ -1095,132 +1080,6 @@ $$;
 
 
 ALTER FUNCTION "public"."get_round_payments_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_round_predictions_summary"() RETURNS TABLE("round_number" integer, "user_id" "uuid", "user_name" "text", "total_matches" integer, "predicted_count" integer, "missing_matches" integer[], "progress" numeric)
-    LANGUAGE "plpgsql"
-    SET "search_path" TO 'public, extensions'
-    AS $$DECLARE
-  active_round_num INTEGER;
-BEGIN
-  -- Obtener la ronda abierta (con alias de tabla)
-  SELECT r.round_number INTO active_round_num
-  FROM public.rounds r
-  WHERE r.status = 'open'
-  LIMIT 1;
-
-  -- Si no hay ronda abierta, salir sin resultados
-  IF active_round_num IS NULL THEN
-    RETURN;
-  END IF;
-
-  RETURN QUERY
-  WITH round_matches AS (
-    SELECT m.id, m.match_number
-    FROM public.matches m
-    WHERE m.round_number = active_round_num   -- columna calificada
-    ORDER BY m.match_number
-  ),
-  match_count AS (
-    SELECT COUNT(*) as total
-    FROM round_matches
-  ),
-  user_predictions AS (
-    SELECT 
-      p.id as user_id,
-      p.full_name as user_full_name,
-      COALESCE(p.full_name, p.username, 'Usuario')::TEXT as user_name,
-      COALESCE(COUNT(DISTINCT pr.id), 0)::INTEGER as pred_count,
-      ARRAY_AGG(DISTINCT rm.match_number ORDER BY rm.match_number) FILTER (WHERE pr.id IS NOT NULL) as predicted_matches
-    FROM public.profiles p
-    CROSS JOIN match_count mc
-    LEFT JOIN round_matches rm ON true
-    LEFT JOIN public.predictions pr ON pr.user_id = p.id AND pr.match_id = rm.id
-    GROUP BY p.id, p.username, p.full_name
-  )
-  SELECT 
-    active_round_num,                                          -- round_number
-    up.user_id,
-    up.user_name,
-    (SELECT mc.total FROM match_count mc)::INTEGER,          -- total_matches
-    up.pred_count,                                            -- predicted_count
-    ARRAY(                                                     -- missing_matches
-      SELECT rm2.match_number 
-      FROM round_matches rm2
-      WHERE rm2.match_number NOT IN (
-        SELECT UNNEST(COALESCE(up.predicted_matches, ARRAY[]::INTEGER[]))
-      )
-      ORDER BY rm2.match_number
-    ),
-    CASE                                                        -- progress
-      WHEN (SELECT mc.total FROM match_count mc) > 0 
-      THEN ROUND((up.pred_count::NUMERIC / (SELECT mc.total FROM match_count mc)::NUMERIC) * 100, 2)
-      ELSE 0
-    END
-  FROM user_predictions up
-  ORDER BY up.user_name;
-END;$$;
-
-
-ALTER FUNCTION "public"."get_round_predictions_summary"() OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_round_predictions_summary"("round_num" integer) RETURNS TABLE("user_id" "uuid", "user_name" "text", "total_matches" integer, "predicted_count" integer, "missing_matches" integer[], "progress" numeric)
-    LANGUAGE "plpgsql"
-    SET "search_path" TO 'public, extensions'
-    AS $$BEGIN
-  RETURN QUERY
-  WITH round_matches AS (
-    -- Obtener todos los partidos de la fecha
-    SELECT id, match_number
-    FROM matches
-    WHERE round_number = round_num
-    ORDER BY match_number
-  ),
-  match_count AS (
-    -- Contar total de partidos
-    SELECT COUNT(*) as total
-    FROM round_matches
-  ),
-  user_predictions AS (
-    -- Obtener predicciones por usuario
-    SELECT 
-      p.id as user_id,
-      COALESCE(p.full_name, p.username, 'Usuario')::TEXT as user_name,
-      COALESCE(COUNT(pr.id), 0)::INTEGER as pred_count,
-      ARRAY_AGG(m.match_number ORDER BY m.match_number) FILTER (WHERE pr.id IS NOT NULL) as predicted_matches
-    FROM profiles p
-    CROSS JOIN match_count mc
-    LEFT JOIN predictions pr ON pr.user_id = p.id
-    LEFT JOIN round_matches m ON m.id = pr.match_id
-    GROUP BY p.id, p.username, p.full_name
-  )
-  SELECT 
-    up.user_id,
-    up.user_name,
-    (SELECT total FROM match_count)::INTEGER as total_matches,
-    up.pred_count as predicted_count,
-    -- Calcular partidos faltantes
-    ARRAY(
-      SELECT match_number 
-      FROM round_matches 
-      WHERE match_number NOT IN (
-        SELECT UNNEST(COALESCE(up.predicted_matches, ARRAY[]::INTEGER[]))
-      )
-      ORDER BY match_number
-    ) as missing_matches,
-    -- Calcular progreso
-    CASE 
-      WHEN (SELECT total FROM match_count) > 0 
-      THEN ROUND((up.pred_count::NUMERIC / (SELECT total FROM match_count)::NUMERIC) * 100, 2)
-      ELSE 0
-    END as progress
-  FROM user_predictions up
-  ORDER BY up.user_name;
-END;$$;
-
-
-ALTER FUNCTION "public"."get_round_predictions_summary"("round_num" integer) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."get_round_predictions_summary_by_tournament_v2"("p_tournament_id" "uuid", "p_round_num" integer) RETURNS TABLE("round_number" integer, "user_id" "uuid", "user_name" "text", "total_matches" integer, "predicted_count" integer, "missing_matches" integer[], "progress" numeric)
@@ -2018,35 +1877,6 @@ $$;
 ALTER FUNCTION "public"."validate_round_status_transition"() OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."validate_single_open_round"() RETURNS "trigger"
-    LANGUAGE "plpgsql"
-    SET "search_path" TO 'public, extensions'
-    AS $$
-declare
-  open_count integer;
-begin
-  if new.status = 'open' then
-    -- Una sola fecha abierta POR TORNEO: los round_number y los estados se
-    -- repiten entre torneos, contarlos sin scope mezcla torneos distintos.
-    select count(*) into open_count
-    from public.rounds
-    where status = 'open'
-      and id != new.id
-      and tournament_id is not distinct from new.tournament_id;
-
-    if open_count > 0 then
-      raise exception 'Ya existe una fecha abierta en este torneo. Cerrá o bloqueá la fecha actual antes de abrir otra.';
-    end if;
-  end if;
-
-  return new;
-end;
-$$;
-
-
-ALTER FUNCTION "public"."validate_single_open_round"() OWNER TO "postgres";
-
-
 CREATE OR REPLACE FUNCTION "public"."validate_world_cup_prediction_teams"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     SET "search_path" TO 'public'
@@ -2166,37 +1996,6 @@ CREATE OR REPLACE VIEW "public"."general_leaderboard" WITH ("security_invoker"='
 ALTER VIEW "public"."general_leaderboard" OWNER TO "postgres";
 
 
-CREATE OR REPLACE VIEW "public"."general_leaderboard_by_tournament" WITH ("security_invoker"='true') AS
- SELECT "rs"."tournament_id",
-    "p"."id",
-    "p"."username",
-    "p"."full_name",
-    "p"."avatar_url",
-    COALESCE("sum"("rs"."total_points"), (0)::bigint) AS "total_points",
-    ("count"(DISTINCT "rs"."round_number"))::integer AS "rounds_played"
-   FROM ("public"."profiles" "p"
-     LEFT JOIN "public"."round_scores" "rs" ON (("rs"."user_id" = "p"."id")))
-  GROUP BY "rs"."tournament_id", "p"."id", "p"."username", "p"."full_name", "p"."avatar_url";
-
-
-ALTER VIEW "public"."general_leaderboard_by_tournament" OWNER TO "postgres";
-
-
-CREATE OR REPLACE VIEW "public"."leaderboard" WITH ("security_invoker"='on') AS
- SELECT "p"."id",
-    "p"."username",
-    "p"."full_name",
-    COALESCE("sum"("rs"."total_points"), (0)::bigint) AS "total_points",
-    "count"(DISTINCT "rs"."round_number") AS "rounds_played"
-   FROM ("public"."profiles" "p"
-     LEFT JOIN "public"."round_scores" "rs" ON (("p"."id" = "rs"."user_id")))
-  GROUP BY "p"."id", "p"."username", "p"."full_name"
-  ORDER BY COALESCE("sum"("rs"."total_points"), (0)::bigint) DESC;
-
-
-ALTER VIEW "public"."leaderboard" OWNER TO "postgres";
-
-
 CREATE TABLE IF NOT EXISTS "public"."matches" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "match_date" timestamp with time zone NOT NULL,
@@ -2207,16 +2006,14 @@ CREATE TABLE IF NOT EXISTS "public"."matches" (
     "created_at" timestamp with time zone DEFAULT "now"(),
     "home_team_id" "uuid" NOT NULL,
     "away_team_id" "uuid" NOT NULL,
-    "status" "text" DEFAULT 'pending'::"text",
     "match_number" integer NOT NULL,
     "is_playoff" boolean DEFAULT false NOT NULL,
     "playoff_stage" "text",
     "qualifier_team_id" "uuid",
-    "tournament_id" "uuid",
+    "tournament_id" "uuid" NOT NULL,
     "group_label" "text",
     "external_id" "text",
-    CONSTRAINT "matches_playoff_stage_check" CHECK ((("playoff_stage" IS NULL) OR ("playoff_stage" = ANY (ARRAY['32avos'::"text", '16avos'::"text", 'octavos'::"text", 'cuartos'::"text", 'semifinal'::"text", 'final'::"text"])))),
-    CONSTRAINT "matches_status_check" CHECK (("status" = ANY (ARRAY['pending'::"text", 'open'::"text", 'closed'::"text", 'finished'::"text"])))
+    CONSTRAINT "matches_playoff_stage_check" CHECK ((("playoff_stage" IS NULL) OR ("playoff_stage" = ANY (ARRAY['32avos'::"text", '16avos'::"text", 'octavos'::"text", 'cuartos'::"text", 'semifinal'::"text", 'final'::"text"]))))
 );
 
 
@@ -2329,20 +2126,6 @@ COMMENT ON COLUMN "public"."round_finances"."prize_amount" IS 'Premio entregado 
 
 
 
-CREATE OR REPLACE VIEW "public"."round_leaderboard" WITH ("security_invoker"='on') AS
- SELECT "p"."id",
-    "p"."username",
-    "p"."full_name",
-    "rs"."round_number",
-    "rs"."total_points"
-   FROM ("public"."profiles" "p"
-     JOIN "public"."round_scores" "rs" ON (("p"."id" = "rs"."user_id")))
-  ORDER BY "rs"."round_number" DESC, "rs"."total_points" DESC;
-
-
-ALTER VIEW "public"."round_leaderboard" OWNER TO "postgres";
-
-
 CREATE TABLE IF NOT EXISTS "public"."round_payments" (
     "round_number" integer NOT NULL,
     "user_id" "uuid" NOT NULL,
@@ -2365,7 +2148,7 @@ CREATE TABLE IF NOT EXISTS "public"."rounds" (
     "closes_at" timestamp with time zone,
     "created_at" timestamp with time zone DEFAULT "now"(),
     "updated_at" timestamp with time zone DEFAULT "now"(),
-    "tournament_id" "uuid",
+    "tournament_id" "uuid" NOT NULL,
     "name" "text",
     CONSTRAINT "rounds_status_check" CHECK (("status" = ANY (ARRAY['pending'::"text", 'open'::"text", 'locked'::"text", 'finished'::"text"])))
 );
@@ -2699,12 +2482,6 @@ CREATE UNIQUE INDEX "matches_tournament_external_id_key" ON "public"."matches" U
 
 
 CREATE OR REPLACE TRIGGER "check_round_status_transition" BEFORE UPDATE ON "public"."rounds" FOR EACH ROW EXECUTE FUNCTION "public"."validate_round_status_transition"();
-
-
-
-CREATE OR REPLACE TRIGGER "check_single_open_round" BEFORE UPDATE ON "public"."rounds" FOR EACH ROW EXECUTE FUNCTION "public"."validate_single_open_round"();
-
-ALTER TABLE "public"."rounds" DISABLE TRIGGER "check_single_open_round";
 
 
 
@@ -3326,12 +3103,6 @@ GRANT ALL ON FUNCTION "public"."calculate_points"("home_pred" integer, "away_pre
 
 
 
-GRANT ALL ON FUNCTION "public"."debug_match_update"() TO "anon";
-GRANT ALL ON FUNCTION "public"."debug_match_update"() TO "authenticated";
-GRANT ALL ON FUNCTION "public"."debug_match_update"() TO "service_role";
-
-
-
 REVOKE ALL ON FUNCTION "public"."fn_trigger_sync_payment_finance"() FROM PUBLIC;
 
 
@@ -3385,18 +3156,6 @@ GRANT ALL ON FUNCTION "public"."get_round_payments_status"("p_round_number" inte
 GRANT ALL ON FUNCTION "public"."get_round_payments_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "anon";
 GRANT ALL ON FUNCTION "public"."get_round_payments_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_round_payments_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."get_round_predictions_summary"() TO "anon";
-GRANT ALL ON FUNCTION "public"."get_round_predictions_summary"() TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_round_predictions_summary"() TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."get_round_predictions_summary"("round_num" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."get_round_predictions_summary"("round_num" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_round_predictions_summary"("round_num" integer) TO "service_role";
 
 
 
@@ -3536,12 +3295,6 @@ GRANT ALL ON FUNCTION "public"."validate_round_status_transition"() TO "service_
 
 
 
-GRANT ALL ON FUNCTION "public"."validate_single_open_round"() TO "anon";
-GRANT ALL ON FUNCTION "public"."validate_single_open_round"() TO "authenticated";
-GRANT ALL ON FUNCTION "public"."validate_single_open_round"() TO "service_role";
-
-
-
 GRANT ALL ON FUNCTION "public"."validate_world_cup_prediction_teams"() TO "anon";
 GRANT ALL ON FUNCTION "public"."validate_world_cup_prediction_teams"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."validate_world_cup_prediction_teams"() TO "service_role";
@@ -3578,18 +3331,6 @@ GRANT ALL ON TABLE "public"."general_leaderboard" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."general_leaderboard_by_tournament" TO "anon";
-GRANT ALL ON TABLE "public"."general_leaderboard_by_tournament" TO "authenticated";
-GRANT ALL ON TABLE "public"."general_leaderboard_by_tournament" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."leaderboard" TO "anon";
-GRANT ALL ON TABLE "public"."leaderboard" TO "authenticated";
-GRANT ALL ON TABLE "public"."leaderboard" TO "service_role";
-
-
-
 GRANT ALL ON TABLE "public"."matches" TO "anon";
 GRANT ALL ON TABLE "public"."matches" TO "authenticated";
 GRANT ALL ON TABLE "public"."matches" TO "service_role";
@@ -3617,12 +3358,6 @@ GRANT ALL ON TABLE "public"."predictions" TO "service_role";
 GRANT ALL ON TABLE "public"."round_finances" TO "anon";
 GRANT ALL ON TABLE "public"."round_finances" TO "authenticated";
 GRANT ALL ON TABLE "public"."round_finances" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."round_leaderboard" TO "anon";
-GRANT ALL ON TABLE "public"."round_leaderboard" TO "authenticated";
-GRANT ALL ON TABLE "public"."round_leaderboard" TO "service_role";
 
 
 

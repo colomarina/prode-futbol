@@ -58,15 +58,6 @@ export type TournamentType = 'league' | 'world_cup' | 'cup'
  */
 export type RoundStatus = 'pending' | 'open' | 'locked' | 'finished'
 
-/**
- * El CHECK de `matches.status`. El cliente **no lo usa**: decide con
- * `is_finished`. Elegir una de las dos y borrar la otra es parte de la fase 9.
- *
- * Notar la asimetría con `RoundStatus`: acá el estado equivalente a `locked` se
- * llama `closed`.
- */
-export type MatchStatus = 'pending' | 'open' | 'closed' | 'finished'
-
 export type PlayoffStage = '32avos' | '16avos' | 'octavos' | 'cuartos' | 'semifinal' | 'final'
 
 export type ProfileRole = 'admin' | 'user'
@@ -93,20 +84,17 @@ export type Team = Tables<'teams'>
 export type TeamExternalId = Tables<'team_external_ids'>
 
 /**
- * Ojo con `tournament_id`: es **nullable** en la base. Una fecha sin torneo no
- * debería existir, pero el esquema la permite, y toda la separación entre torneos
+ * `tournament_id` es `NOT NULL` desde el 14/12: toda la separación entre torneos
  * depende de esa columna.
  */
 export type Round = Tables<'rounds'>
 
 /**
- * Ojo con dos columnas:
- *
- * - `is_finished` es **nullable**, y es la que decide media app (qué fecha tiene
- *   tabla propia, qué partido entra en las estadísticas). Un `null` se lee como
- *   falso en todos los usos actuales, que es lo que se quiere, pero es una
- *   ausencia y no un "no terminó".
- * - `tournament_id` también es nullable, igual que en `rounds`.
+ * Ojo con `is_finished`: es **nullable**, y es la que decide media app (qué fecha
+ * tiene tabla propia, qué partido entra en las estadísticas). Un `null` se lee
+ * como falso en todos los usos actuales, que es lo que se quiere, pero es una
+ * ausencia y no un "no terminó". Es el único estado del partido: `matches.status`
+ * se borró el 14/12.
  */
 export type Match = Tables<'matches'>
 

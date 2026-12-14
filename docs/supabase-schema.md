@@ -15,7 +15,6 @@ Los estados se modelan con `text` + CHECK, no con tipos enum. Valores válidos:
 | `tournaments.status` | `upcoming`, `active`, `finished` | `upcoming` |
 | `tournaments.type` | `league`, `world_cup`, `cup` | `league` |
 | `rounds.status` | `pending`, `open`, `locked`, `finished` | `closed` ⚠️ |
-| `matches.status` | `pending`, `open`, `closed`, `finished` | `pending` |
 | `matches.playoff_stage` | `32avos`, `16avos`, `octavos`, `cuartos`, `semifinal`, `final` (o NULL) | NULL |
 | `profiles.role` | `admin`, `user` | `user` |
 | `world_cup_predictions.argentina_stage` | `fase_de_grupos`, `dieciseisavos`, `octavos`, `cuartos`, `semifinal`, `tercer_puesto`, `subcampeon`, `campeon` | NULL |
@@ -83,7 +82,7 @@ conectados a ninguna vista**.
 
 ## Vistas y RPCs
 
-`general_leaderboard` es una vista (la usa `useLeaderboard` cuando no hay torneo activo).
+`general_leaderboard` es la única vista (la usa `useLeaderboard` cuando no hay torneo activo). Las otras tres y `matches.status` se borraron el 14/12 (`supabase/migrations/20261214202115_limpieza_esquema.sql`); el estado de un partido es `is_finished` más `match_date`.
 
 Las RPCs están inventariadas en `CLAUDE.md`. Varias existen en pares
 `nombre` / `nombre_by_tournament` (la segunda, con scope de torneo). El cliente usa solo las
@@ -118,7 +117,7 @@ Triggers propios:
 | `matches` | `update_points_on_match_result` | Ver "Cálculo de puntos" |
 | `predictions` | `trg_guard_prediction_write` | Solo para escrituras de la API (`current_user` `authenticated`/`anon`): no deja escribir `points` y descarta sin error la fila de un partido ya empezado |
 | `profiles` | `trg_prevent_profile_role_change` | No deja cambiarse el `role` por la API |
-| `rounds` | `check_round_status_transition` | Valida transiciones de `status`. `check_single_open_round` está **deshabilitado** |
+| `rounds` | `check_round_status_transition` | Valida transiciones de `status` |
 | `world_cup_predictions` | `trg_validate_world_cup_prediction_teams` | Valida que los equipos sean del torneo |
 | varias | `*_updated_at` | Mantienen `updated_at` |
 
