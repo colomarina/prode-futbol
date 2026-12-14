@@ -13,6 +13,8 @@ default de `rounds.status`), con su rollback, está en `docs/plan-admin.md`, Tas
 historial de git.
 La seguridad de pronósticos y puntos (14/12) quedó aplicada; su SQL, con rollback, está en
 `docs/sql/2026-12-14_seguridad_pronosticos.sql`, y el resumen en `CLAUDE.md`, "Seguridad en la base".
+**Desde el 14/12 los cambios de la base van versionados en `supabase/migrations/`** (PR #22): ahí
+están también la limpieza de esquema y la del sandbox. La regla está en `CLAUDE.md`, "Migraciones".
 El importador de ESPN (PR #17, 30/11) dejó su diseño, sus tres planes y el SQL aplicado, con su
 rollback, en el historial de git: el último commit que los tiene es `eaac091`
 (`docs/diseno-importar-fecha-espn.md` y `docs/plan-*.md`).
@@ -63,8 +65,11 @@ Queda:
 - **Opcional**: `trg_prevent_profile_role_change` cubre UPDATE y no INSERT, y `profiles` tiene
   policy de INSERT del dueño. No es explotable hoy, porque el perfil se crea en el alta y un
   segundo INSERT choca por PK. Pasarlo a `before insert or update` lo cierra del todo.
-- El Advisor sigue marcando que los usuarios logueados pueden ejecutar funciones
-  `SECURITY DEFINER`. Es esperado: todas las de admin y las de pagos chequean el rol adentro.
+- El Advisor sigue marcando 14 funciones `SECURITY DEFINER` ejecutables por usuarios logueados
+  (al 14/12). Es esperado: las `admin_*` y las de pagos chequean el rol adentro, y
+  `get_round_predictions_summary_by_tournament_v2` y `upsert_world_cup_prediction` tienen que
+  ser `SECURITY DEFINER` (ver `CLAUDE.md`, "Seguridad en la base"). Si algún día se borran las de
+  pagos, la lista baja a 9.
 
 ## 2. Importador de ESPN: limitaciones conocidas
 
@@ -138,6 +143,11 @@ No cambia comportamiento ni aspecto. Se hace cuando haya ganas.
 `strictNullChecks` son los argumentos de las RPC del bonus del Mundial declarados no nullables:
 se arreglan en la base, no peleándolos desde TypeScript.
 
+**Test intermitente**: el 14/12 una corrida local de `pnpm test` dio 1 falla y las dos
+siguientes (y el CI) pasaron los 672. No se llegó a ver cuál era. Si vuelve a pasar, correr con
+`--reporter=verbose` y anotar el nombre: lo más probable es un `waitFor` con timeout justo bajo
+carga.
+
 **Tests:** los 76 archivos siguen en `.js`. Migrarlos es trabajo de fixtures (un fixture parcial
 falla por propiedades faltantes), así que va junto con `strictNullChecks`, con factories que
 armen objetos completos.
@@ -149,9 +159,8 @@ armen objetos completos.
 - `test-vacio` sigue en `finished` (quedó así para probar A2). Se puede devolver a `active`.
 - `test-sandbox`, fecha 7: 4 partidos a futuro (ya pasados) y 4 pronósticos del admin, de la
   fase 8. El rollback está al final de `docs/sandbox-partidos-futuros.sql`.
-- Las fechas 18 a 20 de `test-sandbox` (prueba del importador) se borraron el 14/12
-  (`supabase/migrations/20261214202126_limpieza_sandbox.sql`). El alias de Gimnasia
-  (`team_external_ids`, ESPN `9`) quedó: no es dato de prueba, vale para todos los torneos.
+- `test-sandbox` llega hasta la fecha 17 (las 18 a 20 se borraron el 14/12). El alias de
+  Gimnasia en `team_external_ids` (ESPN `9`) quedó a propósito: vale para todos los torneos.
 
 ---
 
