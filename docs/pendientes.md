@@ -17,6 +17,12 @@ El importador de ESPN (PR #17, 30/11) dejó su diseño, sus tres planes y el SQL
 rollback, en el historial de git: el último commit que los tiene es `eaac091`
 (`docs/diseno-importar-fecha-espn.md` y `docs/plan-*.md`).
 
+**Hoy no hay ningún torneo real en juego**: `clausura-2026` pasó a `finished` el 14/12 y el
+único `active` es `test-sandbox`. Es la ventana para lo que toca la base o el guardado sin riesgo
+de pisar una fecha en curso (punto 3). Al arrancar el torneo nuevo: crearlo en
+`tournaments`, sumar su paleta en `config/tournaments.config.ts` y su fuente en
+`ESPN_SOURCES` (punto 2).
+
 Nada de esta lista bloquea nada. Cada punto dice qué es y si conviene hacerlo.
 
 | # | Qué | Tipo | Riesgo si no se hace |
@@ -126,12 +132,6 @@ Nada de esto rompe nada hoy. Era la "entrega B" de la fase 9.
 - **`QualifierPicker` es un `radiogroup` con dos tab stops** en vez del tab stop único con
   flechas que pide APG. No está roto. Se rediseñó el 17/11 (dos botones lado a lado) sin cambiar
   esto.
-- **"Mis pronósticos" no muestra el error si falla la consulta de pronósticos.** El
-  formulario se dibuja igual, sin lo guardado: goles vacíos y el local como clasificado por
-  penales. Desde el 04/12 el formulario espera a los pronósticos antes de dibujar las tarjetas,
-  pero si la consulta falla, `loading` queda en `false` y se dibuja igual. El usuario lo nota
-  porque los goles aparecen vacíos. Pero si vuelve a cargar todo y guarda, pisa lo que tenía.
-  Lo que correspondería es un `Common/ErrorMessage` con reintentar, como en el resto de la app.
 
 ## 5. Deuda de TypeScript y tests
 
@@ -154,9 +154,6 @@ se arreglan en la base, no peleándolos desde TypeScript.
 **Tests:** los 74 archivos siguen en `.js`. Migrarlos es trabajo de fixtures (un fixture parcial
 falla por propiedades faltantes), así que va junto con `strictNullChecks`, con factories que
 armen objetos completos.
-
-**`useAllPredictions` no devuelve `error`**: "Ver pronósticos" falla en silencio. Es el único
-hook de datos así y le falta test propio. Arreglo chico de cliente; el más útil de esta sección.
 
 **Renombres de convención** (los cinco siguen al 14/12). Van en un commit propio:
 
@@ -183,9 +180,9 @@ También: `src/hooks/useWorldCupBonus.ts` cita `docs/pruebas-fase-3b.md`, que ya
   - la 19 son los cuartos, importados de ESPN, con resultados cargados a mano;
   - la 20 son las semis, importadas.
 
-  La final ya se importó en producción, así que no hacen falta. Se borran con un `delete` de `matches` y de `rounds` de esas tres
-  fechas. El alias de Gimnasia que se guardó en la prueba (`team_external_ids`, ESPN `9`) **no es
-  dato de prueba**: vale para todos los torneos.
+  La final ya se importó en producción, así que no hacen falta. Se borran con un `delete` de
+  `matches` y de `rounds` de esas tres fechas. El alias de Gimnasia que se guardó en la prueba
+  (`team_external_ids`, ESPN `9`) **no es dato de prueba**: vale para todos los torneos.
 
 ---
 
