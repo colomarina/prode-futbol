@@ -26,22 +26,50 @@ export type FormPlaceholder =
   | { type: 'loading'; message: string }
   | { type: 'skeleton' }
   | { type: 'empty'; title: string; description: string }
+  /**
+   * Falló una consulta. `withSelector` dice si las fechas llegaron: si sí, el selector
+   * se sigue mostrando para poder irse a otra fecha.
+   */
+  | { type: 'error'; message: string; withSelector: boolean }
+
+/**
+ * Si fallan los pronósticos, el formulario **no se dibuja**. Antes se dibujaba igual,
+ * sin lo guardado: goles vacíos y el local como clasificado por penales. Un usuario
+ * que lo completaba de nuevo y guardaba pisaba lo que tenía.
+ */
+const PREDICTIONS_ERROR =
+  'No pudimos cargar tus pronósticos. Para no pisar lo que ya tenías guardado, no se puede editar hasta que carguen.'
 
 export const getFormPlaceholder = ({
   roundsLoading,
   rounds,
+  roundsError,
   matchesLoading,
+  matchesError,
   predictionsLoading,
+  predictionsError,
   selectedRound,
 }: {
   roundsLoading?: boolean
   rounds?: Round[] | null
+  roundsError?: string | null
   matchesLoading?: boolean
+  matchesError?: string | null
   predictionsLoading?: boolean
+  predictionsError?: string | null
   selectedRound?: number | null
 }): FormPlaceholder | null => {
   if (roundsLoading) {
     return { type: 'loading', message: 'Cargando información...' }
+  }
+
+  // Sin esto, una consulta de fechas que falla se veía como "No hay fechas disponibles".
+  if (roundsError) {
+    return {
+      type: 'error',
+      message: 'No pudimos cargar las fechas del torneo.',
+      withSelector: false,
+    }
   }
 
   if (!rounds || rounds.length === 0) {
@@ -62,6 +90,20 @@ export const getFormPlaceholder = ({
   // usuario o el local, y guardar en ese estado la sobreescribia.
   if (matchesLoading || predictionsLoading) {
     return { type: 'skeleton' }
+  }
+
+  // Después del esqueleto: mientras React Query reintenta, la consulta sigue
+  // pendiente y el error recién llega cuando se agotan los reintentos.
+  if (predictionsError) {
+    return { type: 'error', message: PREDICTIONS_ERROR, withSelector: true }
+  }
+
+  if (matchesError) {
+    return {
+      type: 'error',
+      message: 'No pudimos cargar los partidos de esta fecha.',
+      withSelector: true,
+    }
   }
 
   // Las fechas ya están pero la auto-selección todavía no corrió su efecto.

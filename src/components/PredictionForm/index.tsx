@@ -16,6 +16,7 @@ import Button from '../Common/Button'
 import Toast from '../Common/Toast'
 import LoadingState from '../Common/LoadingState'
 import EmptyState from '../Common/EmptyState'
+import ErrorMessage from '../Common/ErrorMessage'
 import { canPredictMatch } from '../../utils/matchTiming'
 import { getFormPlaceholder } from './formPlaceholder'
 import {
@@ -40,7 +41,13 @@ import styles from './PredictionForm.module.css'
  */
 export default function PredictionForm() {
   const { activeTournament, isReadOnly } = useTournament()
-  const { rounds, activeRound, loading: roundsLoading } = useRounds(activeTournament?.id)
+  const {
+    rounds,
+    activeRound,
+    loading: roundsLoading,
+    error: roundsError,
+    fetchRounds,
+  } = useRounds(activeTournament?.id)
 
   const { selectedRound, availableRounds, selectRound, followActiveRound } = useSelectedRound({
     tournamentId: activeTournament?.id,
@@ -49,7 +56,12 @@ export default function PredictionForm() {
     loading: roundsLoading,
   })
 
-  const { matches, loading: matchesLoading } = useMatches(selectedRound, activeTournament?.id)
+  const {
+    matches,
+    loading: matchesLoading,
+    error: matchesError,
+    fetchMatches,
+  } = useMatches(selectedRound, activeTournament?.id)
   /*
    * Solo para saber cuántas tarjetas de esqueleto dibujar. Es la consulta compartida
    * de "todos los partidos del torneo", así que a esta altura ya está en cache y no
@@ -60,6 +72,8 @@ export default function PredictionForm() {
   const {
     predictions,
     loading: predictionsLoading,
+    error: predictionsError,
+    fetchPredictions,
     batchUpsertPredictions,
   } = usePredictions(selectedRound, activeTournament?.id)
 
@@ -169,10 +183,20 @@ export default function PredictionForm() {
   const placeholder = getFormPlaceholder({
     roundsLoading,
     rounds,
+    roundsError,
     matchesLoading,
+    matchesError,
     predictionsLoading,
+    predictionsError,
     selectedRound,
   })
+
+  /** Reintenta solo lo que falló: las consultas que salieron bien siguen en cache. */
+  const handleRetry = useCallback(() => {
+    if (roundsError) fetchRounds()
+    if (matchesError) fetchMatches()
+    if (predictionsError) fetchPredictions()
+  }, [roundsError, matchesError, predictionsError, fetchRounds, fetchMatches, fetchPredictions])
 
   /** Cuántas tarjetas de esqueleto van, para reservar el alto real y no uno inventado. */
   const cantidadDePartidos = useMemo(
@@ -196,6 +220,23 @@ export default function PredictionForm() {
           />
         </div>
         <MatchPredictionSkeleton cantidad={cantidadDePartidos} />
+      </div>
+    )
+  }
+
+  if (placeholder?.type === 'error') {
+    return (
+      <div className={placeholder.withSelector ? styles.container : 'container'}>
+        {placeholder.withSelector && (
+          <div className={styles.selectorCard}>
+            <RoundSelector
+              rounds={availableRounds}
+              selectedRound={selectedRound}
+              onSelect={handleRoundSelect}
+            />
+          </div>
+        )}
+        <ErrorMessage error={placeholder.message} onRetry={handleRetry} />
       </div>
     )
   }

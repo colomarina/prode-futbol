@@ -87,4 +87,36 @@ describe('getFormPlaceholder', () => {
       }).type
     ).toBe('empty')
   })
+
+  describe('errores', () => {
+    it('si fallan los pronósticos no deja dibujar el formulario', () => {
+      // Era el bug: el formulario se dibujaba sin lo guardado y guardar lo pisaba.
+      const resultado = getFormPlaceholder({ ...listo, predictionsError: 'boom' })
+      expect(resultado).toMatchObject({ type: 'error', withSelector: true })
+      expect(resultado.message).toMatch(/no pisar lo que ya tenías guardado/)
+    })
+
+    it('si fallan los partidos avisa el error, no "no hay partidos"', () => {
+      expect(getFormPlaceholder({ ...listo, matchesError: 'boom' })).toEqual({
+        type: 'error',
+        message: 'No pudimos cargar los partidos de esta fecha.',
+        withSelector: true,
+      })
+    })
+
+    it('si fallan las fechas avisa el error sin selector, no "no hay fechas"', () => {
+      expect(getFormPlaceholder({ ...listo, rounds: [], roundsError: 'boom' })).toEqual({
+        type: 'error',
+        message: 'No pudimos cargar las fechas del torneo.',
+        withSelector: false,
+      })
+    })
+
+    it('mientras se reintenta sigue el esqueleto', () => {
+      // React Query reintenta antes de reportar el error: la consulta sigue pendiente.
+      expect(
+        getFormPlaceholder({ ...listo, predictionsLoading: true, predictionsError: 'boom' })
+      ).toEqual({ type: 'skeleton' })
+    })
+  })
 })
