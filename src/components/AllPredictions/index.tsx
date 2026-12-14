@@ -5,6 +5,7 @@ import MatchPredictionsByUser from './MatchPredictionsByUser'
 import MatchPredictionsByMatch from './MatchPredictionsByMatch'
 import EmptyState from './EmptyState'
 import LoadingState from '../Common/LoadingState'
+import ErrorMessage from '../Common/ErrorMessage'
 import type { Uuid } from '../../types/domain'
 
 export default function AllPredictions({
@@ -36,12 +37,23 @@ export default function AllPredictions({
     loading,
     matchLoading,
     hasMatchStarted,
+    error,
+    retry,
   } = useAllPredictions({ initialRound, initialUser })
 
   if (roundsLoading)
     return (
       <div className="container">
         <LoadingState message="Cargando..." />
+      </div>
+    )
+
+  // Un error no es un estado vacío: sin esto, una consulta que fallaba se veía como
+  // "Todavía no hay partidos para ver" o como una lista sin pronósticos.
+  if (error)
+    return (
+      <div className="container" style={{ maxWidth: '1000px' }}>
+        <ErrorMessage error="No pudimos cargar los pronósticos." onRetry={retry} />
       </div>
     )
 

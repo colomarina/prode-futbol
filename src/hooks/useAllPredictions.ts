@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useRounds } from './useRounds'
 import { useMatches } from './useMatches'
@@ -35,17 +35,35 @@ export function useAllPredictions({
 }: { initialRound?: number | null; initialUser?: Uuid | '' } = {}) {
   const { activeTournament } = useTournament()
   const tournamentId = activeTournament?.id ?? null
-  const { rounds, loading: roundsLoading } = useRounds(tournamentId)
-  const { matchesMeta } = useMatchesMeta(tournamentId)
+  const {
+    rounds,
+    loading: roundsLoading,
+    error: roundsError,
+    fetchRounds,
+  } = useRounds(tournamentId)
+  const {
+    matchesMeta,
+    error: matchesMetaError,
+    refetch: refetchMatchesMeta,
+  } = useMatchesMeta(tournamentId)
 
   const [selectedRound, setSelectedRound] = useState<number | null>(initialRound || null)
   const [selectedUser, setSelectedUser] = useState<Uuid | ''>('')
   const [selectedMatchId, setSelectedMatchId] = useState<Uuid | null>(null)
   const [viewMode, setViewMode] = useState<AllPredictionsViewMode>('by-match')
 
-  const { matches, loading: matchesLoading } = useMatches(selectedRound, tournamentId)
+  const {
+    matches,
+    loading: matchesLoading,
+    error: matchesError,
+    fetchMatches,
+  } = useMatches(selectedRound, tournamentId)
 
-  const { data: users } = useQuery({
+  const {
+    data: users,
+    error: usersError,
+    refetch: refetchUsers,
+  } = useQuery({
     queryKey: queryKeys.profiles(),
     queryFn: async (): Promise<PredictionsUser[]> => {
       const { data, error } = await supabase
@@ -175,7 +193,54 @@ export function useAllPredictions({
     [matchPredictionsEnabled, matchPredictionsQuery.data]
   )
 
+  /*
+   * Antes este hook no devolvía `error`: si una consulta fallaba, la pantalla mostraba
+   * un estado vacío ("Todavía no hay partidos para ver", una lista sin pronósticos)
+   * como si no hubiera datos. Los errores de las consultas de pronósticos cuentan solo
+   * si están habilitadas: una deshabilitada puede arrastrar el error de una selección
+   * anterior.
+   */
+  const roundPredictionsError = roundPredictionsEnabled ? roundPredictionsQuery.error : null
+  const matchPredictionsError = matchPredictionsEnabled ? matchPredictionsQuery.error : null
+
+  const error =
+    roundsError ||
+    matchesMetaError ||
+    usersError?.message ||
+    matchesError ||
+    roundPredictionsError?.message ||
+    matchPredictionsError?.message ||
+    null
+
+  const { refetch: refetchRoundPredictions } = roundPredictionsQuery
+  const { refetch: refetchMatchPredictions } = matchPredictionsQuery
+
+  /** Reintenta solo lo que falló: lo demás sigue en cache. */
+  const retry = useCallback(() => {
+    if (roundsError) fetchRounds()
+    if (matchesMetaError) refetchMatchesMeta()
+    if (usersError) refetchUsers()
+    if (matchesError) fetchMatches()
+    if (roundPredictionsError) refetchRoundPredictions()
+    if (matchPredictionsError) refetchMatchPredictions()
+  }, [
+    roundsError,
+    matchesMetaError,
+    usersError,
+    matchesError,
+    roundPredictionsError,
+    matchPredictionsError,
+    fetchRounds,
+    refetchMatchesMeta,
+    refetchUsers,
+    fetchMatches,
+    refetchRoundPredictions,
+    refetchMatchPredictions,
+  ])
+
   return {
+    error,
+    retry,
     rounds,
     roundsLoading,
     availableRounds,
