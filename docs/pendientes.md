@@ -175,8 +175,6 @@ También: `src/hooks/useWorldCupBonus.ts` cita `docs/pruebas-fase-3b.md`, que ya
 
 - Dos pronósticos de `test-colo` que RLS no le deja borrar al dueño: un `2-1` en `test-sandbox`
   (fecha 6, partido 4, `id 10db5a14-…`) y un `7-7` en `mundial-2026`. Inocuos.
-- **`clausura-2026` sigue en `active`** aunque la final se jugó el 12/12. Pasarlo a `finished`
-  lo deja en modo consulta (sin escrituras, entra por la tabla de posiciones).
 - `test-vacio` sigue en `finished` (quedó así para probar A2). Se puede devolver a `active`.
 - `test-sandbox`, fecha 7: 4 partidos a futuro (ya pasados) y 4 pronósticos del admin, de la
   fase 8. El rollback está al final de `docs/sandbox-partidos-futuros.sql`.
