@@ -27,14 +27,14 @@ de pisar una fecha en curso. Al arrancar el torneo nuevo: crearlo en
 
 Nada de esta lista bloquea nada. Cada punto dice qué es y si conviene hacerlo.
 
-| # | Qué | Tipo | Riesgo si no se hace |
-| --- | --- | --- | --- |
-| 1 | [Seguridad: lo que queda](#1-seguridad-lo-que-queda) | config | bajo: queda solo una opción del plan Pro |
-| 2 | [Importador de ESPN: limitaciones conocidas](#2-importador-de-espn-limitaciones-conocidas) | limitación | nulo: validado en producción |
-| 3 | [Esquema: lo que queda](#3-esquema-lo-que-queda) | SQL | nulo: quedan solo las tablas de pagos, a propósito |
-| 4 | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas) | producto | nulo: queda solo `/admin/mundial` |
-| 5 | [TypeScript: hooks sin scope](#5-typescript-hooks-sin-scope) | código | ninguno: resuelto |
-| 6 | [Bancos de prueba](#6-bancos-de-prueba) | referencia | nulo |
+| #   | Qué                                                                                        | Tipo       | Riesgo si no se hace                               |
+| --- | ------------------------------------------------------------------------------------------ | ---------- | -------------------------------------------------- |
+| 1   | [Seguridad: lo que queda](#1-seguridad-lo-que-queda)                                       | config     | bajo: queda solo una opción del plan Pro           |
+| 2   | [Importador de ESPN: limitaciones conocidas](#2-importador-de-espn-limitaciones-conocidas) | limitación | nulo: validado en producción                       |
+| 3   | [Esquema: lo que queda](#3-esquema-lo-que-queda)                                           | SQL        | nulo: quedan solo las tablas de pagos, a propósito |
+| 4   | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas)                          | producto   | nulo: queda solo `/admin/mundial`                  |
+| 5   | [TypeScript: hooks sin scope](#5-typescript-hooks-sin-scope)                               | código     | ninguno: resuelto                                  |
+| 6   | [Bancos de prueba](#6-bancos-de-prueba)                                                    | referencia | nulo                                               |
 
 ---
 
@@ -157,8 +157,8 @@ vuelve, correr con `--reporter=verbose > log` y mirar el error antes de tocarlo:
 
 **Los tests están en TypeScript desde el 15/12** (PR C): los 76 archivos, con fixtures armados
 por `src/test/factories.ts`. `tsc` los chequea y se fue `allowJs`. Al tiparlos aparecieron dos
-tipos que mentían: `normalizeStats` prometía recibir los grupos completos cuando existe para
-completar los que la RPC devuelve a medias (ahora recibe `PartialStats`), y
+tipos que mentían: `normalizeStats` prometía recibir los grupos completos cuando existía para
+completar los que la RPC devolvía a medias (se borró después, ver abajo), y
 `countByProgressLevel` pedía la fila entera del progreso para leer un campo.
 
 **Los hooks exigen el torneo desde el 15/12**: `useMatches`, `usePredictions` y
