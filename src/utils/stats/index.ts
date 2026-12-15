@@ -22,6 +22,7 @@ import { findBestMatch } from './records'
 import type { StatsMatch, StatsPrediction, StatsRoundScore, TournamentStats } from './types'
 
 export { emptyStats, normalizeStats } from './emptyStats'
+export type { PartialStats } from './emptyStats'
 export type * from './types'
 
 /**

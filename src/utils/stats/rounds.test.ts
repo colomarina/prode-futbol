@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { buildRoundTotals } from './rounds'
+import { makeAnalyzed } from '../../test/factories'
 
 /** Un pronóstico errado con `points` puestos a mano, que es lo que se mide acá. */
-const entrada = (roundNumber, points) => ({
-  match: { round_number: roundNumber, home_score: 1, away_score: 0 },
-  prediction: { home_prediction: 0, away_prediction: 1, points },
-})
+const entrada = (roundNumber: number, points: number) =>
+  makeAnalyzed({
+    match: { round_number: roundNumber, home_score: 1, away_score: 0 },
+    prediction: { home_prediction: 0, away_prediction: 1, points },
+  })
 
 describe('buildRoundTotals', () => {
   it('suma los puntos por fecha y las devuelve ordenadas', () => {
@@ -71,6 +73,6 @@ describe('buildRoundTotals', () => {
 
   it('ante empate de porcentaje gana la fecha más temprana', () => {
     const { mostPreciseRound } = buildRoundTotals([entrada(7, 1), entrada(3, 1)])
-    expect(mostPreciseRound.roundNumber).toBe(3)
+    expect(mostPreciseRound?.roundNumber).toBe(3)
   })
 })

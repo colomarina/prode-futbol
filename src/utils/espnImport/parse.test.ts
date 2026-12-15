@@ -33,11 +33,12 @@ describe('parseScoreboard', () => {
 
   it('traduce el estado por completed y state, no por el nombre', () => {
     const event = quarterfinals.events[0]
-    const withStatus = type => ({
+    const withStatus = (type: Record<string, unknown>) => ({
       ...quarterfinals,
       events: [{ ...event, status: { type } }],
     })
-    const statusOf = type => parseScoreboard(withStatus(type)).events[0].status
+    const statusOf = (type: Record<string, unknown>) =>
+      parseScoreboard(withStatus(type)).events[0].status
     expect(statusOf({ name: 'STATUS_POSTPONED', state: 'post', completed: false })).toBe(
       'postponed'
     )

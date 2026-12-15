@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { compareByPoints, assignPositions } from './ranking'
 
-const byTotal = compareByPoints(
+const byTotal = compareByPoints<{ id: string | number; points?: number | string | null }>(
   entry => entry.points,
   entry => entry.id
 )

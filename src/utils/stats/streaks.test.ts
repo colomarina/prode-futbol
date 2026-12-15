@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { getLongestConsecutive, buildStreaks } from './streaks'
+import { makeAnalyzed } from '../../test/factories'
 
 describe('getLongestConsecutive', () => {
   it('devuelve la tira más larga, no la última', () => {
@@ -17,10 +18,11 @@ describe('getLongestConsecutive', () => {
 })
 
 /** Partido 1-0 con el pronóstico y los puntos que se le pasen. */
-const entrada = (pred, points) => ({
-  match: { home_score: 1, away_score: 0 },
-  prediction: { home_prediction: pred[0], away_prediction: pred[1], points },
-})
+const entrada = (pred: [number, number], points: number) =>
+  makeAnalyzed({
+    match: { home_score: 1, away_score: 0 },
+    prediction: { home_prediction: pred[0], away_prediction: pred[1], points },
+  })
 
 describe('buildStreaks', () => {
   it('la racha de puntos y la de pleno se cuentan sobre secuencias distintas', () => {
@@ -50,11 +52,11 @@ describe('buildStreaks', () => {
 
   it('las rachas de top se cuentan sobre el historial de posiciones', () => {
     const historial = [
-      { position: 1 },
-      { position: 3 },
-      { position: 7 },
-      { position: 2 },
-      { position: 15 },
+      { roundNumber: 1, position: 1, totalPoints: 0 },
+      { roundNumber: 1, position: 3, totalPoints: 0 },
+      { roundNumber: 1, position: 7, totalPoints: 0 },
+      { roundNumber: 1, position: 2, totalPoints: 0 },
+      { roundNumber: 1, position: 15, totalPoints: 0 },
     ]
     const { longestTop3Streak, longestTop10Streak } = buildStreaks([], historial)
     expect(longestTop3Streak).toBe(2)

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { compareByPoints, assignPositions } from './ranking'
 import { filterHiddenPlayers, isHiddenPlayer } from '../constants/hiddenPlayers'
+import { definido } from '../test/assert'
 
 /**
  * Regresión: la posición que muestra Estadísticas tiene que coincidir con la de
@@ -15,7 +16,13 @@ import { filterHiddenPlayers, isHiddenPlayer } from '../constants/hiddenPlayers'
  * los mismos datos y verifican que lleguen al mismo resultado.
  */
 
-const ROUND_SCORES = [
+interface Fila {
+  user_id: string
+  total_points: number
+  profiles: { id: string; full_name: string } | null
+}
+
+const ROUND_SCORES: Fila[] = [
   { user_id: 'u-ana', total_points: 12, profiles: { id: 'u-ana', full_name: 'Ana Gomez' } },
   { user_id: 'u-zoe', total_points: 12, profiles: { id: 'u-zoe', full_name: 'Zoe Diaz' } },
   { user_id: 'u-leo', total_points: 30, profiles: { id: 'u-leo', full_name: 'Leo Sanchez' } },
@@ -23,8 +30,8 @@ const ROUND_SCORES = [
 ]
 
 /** Como agrega useLeaderboard: por profiles.id, con los campos del perfil. */
-const comoLeaderboard = scores => {
-  const totals = new Map()
+const comoLeaderboard = (scores: Fila[]) => {
+  const totals = new Map<string, { id: string; full_name: string; total_points: number }>()
 
   scores.forEach(item => {
     if (!item?.profiles?.id) return
@@ -51,12 +58,12 @@ const comoLeaderboard = scores => {
 }
 
 /** Como agrega usePersonalStats: por user_id, sin datos de perfil. */
-const comoPersonalStats = (scores, userId) => {
+const comoPersonalStats = (scores: Fila[], userId: string) => {
   const visibles = scores.filter(
     score => String(score.user_id) === String(userId) || !isHiddenPlayer(score.profiles)
   )
 
-  const totals = new Map()
+  const totals = new Map<string, number>()
   visibles.forEach(score => {
     const key = String(score.user_id)
     totals.set(key, (totals.get(key) || 0) + Number(score.total_points || 0))
@@ -89,7 +96,7 @@ describe('consistencia entre Tabla de Posiciones y Estadisticas', () => {
     const stats = comoPersonalStats(ROUND_SCORES, 'u-zoe')
 
     const posicionEnTabla = tabla.findIndex(e => e.id === 'u-zoe') + 1
-    const posicionEnStats = stats.find(e => e.userId === 'u-zoe').position
+    const posicionEnStats = definido(stats.find(e => e.userId === 'u-zoe')).position
 
     expect(posicionEnStats).toBe(posicionEnTabla)
     expect(posicionEnStats).toBe(2)

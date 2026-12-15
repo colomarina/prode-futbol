@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { buildBracket, getCurrentStage, getNextChange, getPlayoffWinnerId } from './bracket'
+import {
+  buildBracket,
+  getCurrentStage,
+  getNextChange,
+  getPlayoffWinnerId,
+  type SlotSource,
+} from './bracket'
+import { makeMatchWithTeams, makeTeam } from '../test/factories'
+import { definido } from '../test/assert'
+import type { MatchesByStage } from '../hooks/usePlayoffs'
+import type { MatchWithTeams, PlayoffStage } from '../types/domain'
 
 const NOW = new Date('2026-11-16T12:00:00Z')
 const PAST = '2026-11-10T20:00:00Z'
@@ -7,24 +17,27 @@ const FUTURE = '2026-11-30T20:00:00Z'
 
 let nextId = 0
 
-const m = (stage, number, home, away, extra = {}) => ({
-  id: `m${++nextId}`,
-  playoff_stage: stage,
-  match_number: number,
-  is_playoff: true,
-  home_team_id: home,
-  away_team_id: away,
-  home_team: { id: home, name: home },
-  away_team: { id: away, name: away },
-  home_score: null,
-  away_score: null,
-  qualifier_team_id: null,
-  is_finished: false,
-  match_date: FUTURE,
-  ...extra,
-})
+const m = (
+  stage: PlayoffStage,
+  number: number,
+  home: string,
+  away: string,
+  extra: Partial<MatchWithTeams> = {}
+) =>
+  makeMatchWithTeams({
+    id: `m${++nextId}`,
+    playoff_stage: stage,
+    match_number: number,
+    is_playoff: true,
+    home_team_id: home,
+    away_team_id: away,
+    home_team: makeTeam({ id: home }),
+    away_team: makeTeam({ id: away }),
+    match_date: FUTURE,
+    ...extra,
+  })
 
-const finished = (homeScore, awayScore, extra = {}) => ({
+const finished = (homeScore: number, awayScore: number, extra: Partial<MatchWithTeams> = {}) => ({
   is_finished: true,
   home_score: homeScore,
   away_score: awayScore,
@@ -32,7 +45,7 @@ const finished = (homeScore, awayScore, extra = {}) => ({
   ...extra,
 })
 
-const stages = (partial = {}) => ({
+const stages = (partial: Partial<MatchesByStage> = {}): MatchesByStage => ({
   '32avos': [],
   '16avos': [],
   octavos: [],
@@ -115,7 +128,7 @@ describe('buildBracket', () => {
     const { rounds } = buildBracket(stages({ '16avos': dieciseisavos }), NOW)
 
     expect(rounds[0].stage).toBe('16avos')
-    expect(rounds.at(-1).stage).toBe('final')
+    expect(definido(rounds.at(-1)).stage).toBe('final')
   })
 
   it('marca conectado un cuadro donde el cuarto i sale de los octavos 2i-1 y 2i', () => {
@@ -153,20 +166,20 @@ describe('buildBracket', () => {
 })
 
 describe('buildBracket: de dónde sale un cruce sin cargar', () => {
-  const ids = source => source.teams.map(team => team.id)
+  const ids = (source: SlotSource) => source.teams.map(team => team.id)
 
   it('muestra el ganador si el partido de origen terminó y los dos si no', () => {
     const octavos = octavosCompletos()
     octavos[0] = m('octavos', 1, 'h1', 'a1', finished(0, 2))
     const [, cuartos] = buildBracket(stages({ octavos }), NOW).rounds
 
-    expect(cuartos.slots[0].sources.map(ids)).toEqual([['a1'], ['h2', 'a2']])
+    expect(cuartos.slots[0].sources?.map(ids)).toEqual([['a1'], ['h2', 'a2']])
   })
 
   it('sin partido de origen conocido no muestra equipos', () => {
     const [, , semis] = buildBracket(stages({ octavos: octavosCompletos() }), NOW).rounds
 
-    expect(semis.slots[0].sources.map(ids)).toEqual([[], []])
+    expect(semis.slots[0].sources?.map(ids)).toEqual([[], []])
   })
 
   it('un cruce cargado no proyecta nada', () => {
@@ -204,8 +217,10 @@ describe('buildBracket con el tercer puesto cargado como un segundo partido de f
     ]
     const bracket = buildBracket(stages({ semifinal, final }), NOW)
 
-    expect(bracket.rounds.at(-1).slots.map(slot => slot.match.home_team_id)).toEqual(['espana'])
-    expect(bracket.thirdPlace.match.home_team_id).toBe('francia')
+    expect(definido(bracket.rounds.at(-1)).slots.map(slot => slot.match?.home_team_id)).toEqual([
+      'espana',
+    ])
+    expect(definido(bracket.thirdPlace?.match).home_team_id).toBe('francia')
     expect(bracket.connected).toBe(true)
   })
 
@@ -217,8 +232,10 @@ describe('buildBracket con el tercer puesto cargado como un segundo partido de f
     ]
     const bracket = buildBracket(stages({ semifinal: pendientes, final }), NOW)
 
-    expect(bracket.thirdPlace.match.home_team_id).toBe('z')
-    expect(bracket.rounds.at(-1).slots.map(slot => slot.match.home_team_id)).toEqual(['x'])
+    expect(definido(bracket.thirdPlace?.match).home_team_id).toBe('z')
+    expect(definido(bracket.rounds.at(-1)).slots.map(slot => slot.match?.home_team_id)).toEqual([
+      'x',
+    ])
   })
 
   it('con una sola final no hay tercer puesto', () => {
@@ -251,7 +268,7 @@ describe('getCurrentStage', () => {
 })
 
 describe('estado de un partido empezado', () => {
-  const conFecha = date =>
+  const conFecha = (date: string) =>
     buildBracket(stages({ final: [m('final', 1, 'a', 'b', { match_date: date })] }), NOW).rounds[0]
       .slots[0].state
 
@@ -265,7 +282,7 @@ describe('estado de un partido empezado', () => {
 })
 
 describe('getNextChange', () => {
-  const bracketCon = dates =>
+  const bracketCon = (dates: string[]) =>
     buildBracket(
       stages({
         semifinal: dates.map((date, i) =>
@@ -290,7 +307,7 @@ describe('getNextChange', () => {
 })
 
 describe('connected exige cruces coherentes', () => {
-  const terminado = (home, away) => ({
+  const terminado = (home: number, away: number) => ({
     is_finished: true,
     home_score: home,
     away_score: away,

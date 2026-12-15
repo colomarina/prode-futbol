@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { buildPositionHistory, buildOverallRanking, buildHistory } from './positions'
 
-const score = (userId, roundNumber, totalPoints) => ({
+const score = (userId: string, roundNumber: number, totalPoints: number | null) => ({
   user_id: userId,
   round_number: roundNumber,
   total_points: totalPoints,
@@ -29,8 +29,10 @@ describe('buildPositionHistory', () => {
   it('compara el id como texto', () => {
     // `round_scores.user_id` es un uuid, pero los tests y algunas respuestas lo
     // traen como número. Sin el String() el usuario no se encuentra a sí mismo.
-    expect(buildPositionHistory([score(42, 1, 5)], 42)).toHaveLength(1)
-    expect(buildPositionHistory([score(42, 1, 5)], '42')).toHaveLength(1)
+    // El tipo ya no lo permite: el cast reproduce lo que llega cuando no se cumple.
+    const numerico = 42 as unknown as string
+    expect(buildPositionHistory([score(numerico, 1, 5)], numerico)).toHaveLength(1)
+    expect(buildPositionHistory([score(numerico, 1, 5)], '42')).toHaveLength(1)
   })
 
   it('ordena las fechas numéricamente y no como texto', () => {
@@ -71,10 +73,10 @@ describe('buildOverallRanking', () => {
 
 describe('buildHistory', () => {
   const historial = [
-    { roundNumber: 1, position: 5 },
-    { roundNumber: 2, position: 1 },
-    { roundNumber: 3, position: 3 },
-    { roundNumber: 4, position: 1 },
+    { roundNumber: 1, position: 5, totalPoints: 0 },
+    { roundNumber: 2, position: 1, totalPoints: 0 },
+    { roundNumber: 3, position: 3, totalPoints: 0 },
+    { roundNumber: 4, position: 1, totalPoints: 0 },
   ]
 
   it('cuenta fechas ganadas, podios y mejoras', () => {
@@ -95,8 +97,8 @@ describe('buildHistory', () => {
   it('las mejoras se comparan contra la fecha anterior del historial, no la del torneo', () => {
     // Si no jugó la fecha 3, la 4 se compara contra la 2.
     const conHueco = [
-      { roundNumber: 2, position: 8 },
-      { roundNumber: 4, position: 4 },
+      { roundNumber: 2, position: 8, totalPoints: 0 },
+      { roundNumber: 4, position: 4, totalPoints: 0 },
     ]
     expect(buildHistory(conHueco).roundsImproved).toBe(1)
   })

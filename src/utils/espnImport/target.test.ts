@@ -3,15 +3,20 @@ import quarterfinalsJson from './fixtures/scoreboard-20261129.json'
 import regularJson from './fixtures/scoreboard-20261017.json'
 import { parseScoreboard } from './parse'
 import { chooseTarget } from './target'
+import { definido } from '../../test/assert'
 
 const quarterfinals = parseScoreboard(quarterfinalsJson).events
 const regular = parseScoreboard(regularJson).events.map(event => ({
   ...event,
-  status: 'scheduled',
+  status: 'scheduled' as const,
   seasonSlug: 'torneo-clausura',
 }))
 
-const meta = (round, count, { finished = true, playoff = false, ids = [] } = {}) =>
+const meta = (
+  round: number,
+  count: number,
+  { finished = true, playoff = false, ids = [] as string[] } = {}
+) =>
   Array.from({ length: count }, (_, i) => ({
     id: `m-${round}-${i}`,
     round_number: round,
@@ -23,12 +28,15 @@ const meta = (round, count, { finished = true, playoff = false, ids = [] } = {})
 
 describe('chooseTarget', () => {
   it('con octavos terminados va a la fecha siguiente con los cuartos', () => {
-    const target = chooseTarget({
-      events: quarterfinals,
-      season: 'clausura',
-      matchesMeta: meta(17, 8, { playoff: true }),
-      teamCount: 30,
-    })
+    const target = definido(
+      chooseTarget({
+        events: quarterfinals,
+        season: 'clausura',
+        matchesMeta: meta(17, 8, { playoff: true }),
+        teamCount: 30,
+      }),
+      'la fecha a importar'
+    )
     expect(target.roundNumber).toBe(18)
     expect(target.roundName).toBe('Cuartos de Final')
     expect(target.phase).toEqual({ kind: 'playoff', stage: 'cuartos' })
@@ -37,26 +45,32 @@ describe('chooseTarget', () => {
   })
 
   it('si la última fecha no terminó, la completa', () => {
-    const target = chooseTarget({
-      events: quarterfinals,
-      season: 'clausura',
-      matchesMeta: [
-        ...meta(17, 8, { playoff: true }),
-        ...meta(18, 4, { finished: false, playoff: true }),
-      ],
-      teamCount: 30,
-    })
+    const target = definido(
+      chooseTarget({
+        events: quarterfinals,
+        season: 'clausura',
+        matchesMeta: [
+          ...meta(17, 8, { playoff: true }),
+          ...meta(18, 4, { finished: false, playoff: true }),
+        ],
+        teamCount: 30,
+      }),
+      'la fecha a importar'
+    )
     expect(target.roundNumber).toBe(18)
     expect(target.events).toHaveLength(2)
   })
 
   it('en la fase regular arma la fecha siguiente sin equipos repetidos', () => {
-    const target = chooseTarget({
-      events: regular,
-      season: 'clausura',
-      matchesMeta: meta(12, 15),
-      teamCount: 30,
-    })
+    const target = definido(
+      chooseTarget({
+        events: regular,
+        season: 'clausura',
+        matchesMeta: meta(12, 15),
+        teamCount: 30,
+      }),
+      'la fecha a importar'
+    )
     expect(target.roundNumber).toBe(13)
     expect(target.roundName).toBe('Fecha 13')
     expect(target.events).toHaveLength(regular.length)
@@ -72,34 +86,43 @@ describe('chooseTarget', () => {
       date: '2026-10-30T20:00Z',
       away: { id: 'otro', name: 'Otro' },
     }
-    const target = chooseTarget({
-      events: [...regular, repeated],
-      season: 'clausura',
-      matchesMeta: meta(12, 15),
-      teamCount: 30,
-    })
+    const target = definido(
+      chooseTarget({
+        events: [...regular, repeated],
+        season: 'clausura',
+        matchesMeta: meta(12, 15),
+        teamCount: 30,
+      }),
+      'la fecha a importar'
+    )
     expect(target.events.map(e => e.id)).not.toContain('repetido')
     expect(target.warnings).toEqual([`Posible partido reprogramado: ${first.home.name} vs Otro`])
   })
 
   it('no supera la mitad de los equipos', () => {
-    const target = chooseTarget({
-      events: regular,
-      season: 'clausura',
-      matchesMeta: meta(12, 2),
-      teamCount: 4,
-    })
+    const target = definido(
+      chooseTarget({
+        events: regular,
+        season: 'clausura',
+        matchesMeta: meta(12, 2),
+        teamCount: 4,
+      }),
+      'la fecha a importar'
+    )
     expect(target.events).toHaveLength(2)
   })
 
   it('descarta los terminados y los que ya están en otra fecha', () => {
     const [loaded, ...rest] = regular
-    const target = chooseTarget({
-      events: [...rest, loaded, { ...rest[0], id: 'jugado', status: 'finished' }],
-      season: 'clausura',
-      matchesMeta: meta(12, 1, { ids: [loaded.id] }),
-      teamCount: 30,
-    })
+    const target = definido(
+      chooseTarget({
+        events: [...rest, loaded, { ...rest[0], id: 'jugado', status: 'finished' }],
+        season: 'clausura',
+        matchesMeta: meta(12, 1, { ids: [loaded.id] }),
+        teamCount: 30,
+      }),
+      'la fecha a importar'
+    )
     expect(target.events.map(e => e.id)).toEqual(expect.not.arrayContaining([loaded.id, 'jugado']))
     expect(target.events).toHaveLength(rest.length)
   })
@@ -107,12 +130,15 @@ describe('chooseTarget', () => {
   it('una etapa desconocida va como aviso y no entra', () => {
     const [event] = quarterfinals
     const odd = { ...event, id: 'tercer', seasonSlug: 'clausura---third-place' }
-    const target = chooseTarget({
-      events: [...quarterfinals, odd],
-      season: 'clausura',
-      matchesMeta: meta(17, 8, { playoff: true }),
-      teamCount: 30,
-    })
+    const target = definido(
+      chooseTarget({
+        events: [...quarterfinals, odd],
+        season: 'clausura',
+        matchesMeta: meta(17, 8, { playoff: true }),
+        teamCount: 30,
+      }),
+      'la fecha a importar'
+    )
     expect(target.events.map(e => e.id)).not.toContain('tercer')
     expect(target.warnings).toEqual([
       `Etapa desconocida en ESPN (clausura---third-place): ${event.home.name} vs ${event.away.name}`,
@@ -121,12 +147,15 @@ describe('chooseTarget', () => {
 
   it('si todo es de una etapa desconocida, avisa sin partidos', () => {
     const odd = quarterfinals.map(e => ({ ...e, seasonSlug: 'clausura---semis' }))
-    const target = chooseTarget({
-      events: odd,
-      season: 'clausura',
-      matchesMeta: meta(18, 4, { playoff: true }),
-      teamCount: 30,
-    })
+    const target = definido(
+      chooseTarget({
+        events: odd,
+        season: 'clausura',
+        matchesMeta: meta(18, 4, { playoff: true }),
+        teamCount: 30,
+      }),
+      'la fecha a importar'
+    )
     expect(target.events).toEqual([])
     expect(target.phase).toEqual({ kind: 'unknown', slug: 'clausura---semis' })
     expect(target.warnings).toHaveLength(2)
@@ -146,41 +175,50 @@ describe('chooseTarget', () => {
       date: '2026-10-31T20:00Z',
       away: { id: 'nuevo', name: 'Nuevo' },
     }
-    const target = chooseTarget({
-      events: [{ ...played, status: 'finished' }, ...rest, nextRound],
-      season: 'clausura',
-      matchesMeta: [
-        ...meta(12, 15),
-        ...meta(13, 1, { ids: [played.id] }),
-        ...meta(13, 1, { finished: false }),
-      ],
-      teamCount: 30,
-    })
+    const target = definido(
+      chooseTarget({
+        events: [{ ...played, status: 'finished' }, ...rest, nextRound],
+        season: 'clausura',
+        matchesMeta: [
+          ...meta(12, 15),
+          ...meta(13, 1, { ids: [played.id] }),
+          ...meta(13, 1, { finished: false }),
+        ],
+        teamCount: 30,
+      }),
+      'la fecha a importar'
+    )
     expect(target.roundNumber).toBe(13)
     expect(target.events.map(e => e.id)).not.toContain('siguiente')
     expect(target.events).toHaveLength(rest.length)
   })
 
   it('el tope descuenta los partidos que la fecha ya tiene', () => {
-    const target = chooseTarget({
-      events: regular,
-      season: 'clausura',
-      matchesMeta: [...meta(12, 2), ...meta(13, 1, { finished: false })],
-      teamCount: 6,
-    })
+    const target = definido(
+      chooseTarget({
+        events: regular,
+        season: 'clausura',
+        matchesMeta: [...meta(12, 2), ...meta(13, 1, { finished: false })],
+        teamCount: 6,
+      }),
+      'la fecha a importar'
+    )
     expect(target.events).toHaveLength(2)
   })
 
   it('al completar una fecha avisa que se queda en ella', () => {
-    const target = chooseTarget({
-      events: quarterfinals,
-      season: 'clausura',
-      matchesMeta: [
-        ...meta(17, 8, { playoff: true }),
-        ...meta(18, 4, { finished: false, playoff: true }),
-      ],
-      teamCount: 30,
-    })
+    const target = definido(
+      chooseTarget({
+        events: quarterfinals,
+        season: 'clausura',
+        matchesMeta: [
+          ...meta(17, 8, { playoff: true }),
+          ...meta(18, 4, { finished: false, playoff: true }),
+        ],
+        teamCount: 30,
+      }),
+      'la fecha a importar'
+    )
     expect(target.warnings).toEqual([
       'La fecha 18 tiene partidos sin resultado: se busca lo que le falta a esa fecha',
     ])

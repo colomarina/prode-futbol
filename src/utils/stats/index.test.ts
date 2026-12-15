@@ -1,14 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import { buildTournamentStats, emptyStats, normalizeStats } from './index'
+import type { StatsMatch, StatsTeam } from './types'
 
-const BOCA = { id: 1, name: 'Boca' }
-const RIVER = { id: 2, name: 'River' }
-const TIGRE = { id: 3, name: 'Tigre' }
+const BOCA: StatsTeam = { id: 'boca', name: 'Boca' }
+const RIVER: StatsTeam = { id: 'river', name: 'River' }
+const TIGRE: StatsTeam = { id: 'tigre', name: 'Tigre' }
 
 // Un torneo mínimo pero completo: dos fechas, un partido sin terminar, un
 // pronóstico que erra el ganador y otro que acierta la diferencia.
-const M1 = {
-  id: 1,
+const M1: StatsMatch = {
+  id: 'm1',
   round_number: 1,
   match_date: '2026-03-01T20:00:00.000Z',
   is_finished: true,
@@ -17,8 +18,8 @@ const M1 = {
   home_team: BOCA,
   away_team: RIVER,
 }
-const M2 = {
-  id: 2,
+const M2: StatsMatch = {
+  id: 'm2',
   round_number: 1,
   match_date: '2026-03-02T20:00:00.000Z',
   is_finished: true,
@@ -27,8 +28,8 @@ const M2 = {
   home_team: TIGRE,
   away_team: BOCA,
 }
-const M3 = {
-  id: 3,
+const M3: StatsMatch = {
+  id: 'm3',
   round_number: 2,
   match_date: '2026-03-08T20:00:00.000Z',
   is_finished: true,
@@ -37,8 +38,8 @@ const M3 = {
   home_team: RIVER,
   away_team: TIGRE,
 }
-const M4 = {
-  id: 4,
+const M4: StatsMatch = {
+  id: 'm4',
   round_number: 2,
   match_date: '2026-03-09T20:00:00.000Z',
   is_finished: false,
@@ -51,10 +52,10 @@ const M4 = {
 const MATCHES = [M1, M2, M3, M4]
 
 const PREDICTIONS = [
-  { match_id: 1, home_prediction: 2, away_prediction: 1, points: 5 }, // pleno
-  { match_id: 2, home_prediction: 1, away_prediction: 0, points: 0 }, // error
-  { match_id: 3, home_prediction: 2, away_prediction: 0, points: 1 }, // diferencia
-  { match_id: 4, home_prediction: 1, away_prediction: 1, points: null }, // sin jugar
+  { match_id: 'm1', home_prediction: 2, away_prediction: 1, points: 5 }, // pleno
+  { match_id: 'm2', home_prediction: 1, away_prediction: 0, points: 0 }, // error
+  { match_id: 'm3', home_prediction: 2, away_prediction: 0, points: 1 }, // diferencia
+  { match_id: 'm4', home_prediction: 1, away_prediction: 1, points: null }, // sin jugar
 ]
 
 const ROUND_SCORES = [

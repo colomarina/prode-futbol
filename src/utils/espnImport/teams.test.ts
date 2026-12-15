@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeTeamName, resolveTeam } from './teams'
+import { makeTeam } from '../../test/factories'
 
-const team = (id, name) => ({ id, name, slug: id, logo_url: null })
+const team = (id: string, name: string) => makeTeam({ id, name, slug: id })
 
 const TEAMS = [
   team('instituto', 'Instituto'),

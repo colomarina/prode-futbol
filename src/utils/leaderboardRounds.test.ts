@@ -4,14 +4,14 @@ import {
   getLeaderboardRounds,
   hasPlayoffMatches,
 } from './leaderboardRounds'
+import { makeMatch, makeRound } from '../test/factories'
+import type { Round } from '../types/domain'
 
-const round = (roundNumber, extra = {}) => ({ round_number: roundNumber, ...extra })
+const round = (roundNumber: number, extra: Partial<Round> = {}) =>
+  makeRound({ round_number: roundNumber, ...extra })
 
-const match = (roundNumber, { finished = true, playoff = false } = {}) => ({
-  round_number: roundNumber,
-  is_finished: finished,
-  is_playoff: playoff,
-})
+const match = (roundNumber: number, { finished = true, playoff = false } = {}) =>
+  makeMatch({ round_number: roundNumber, is_finished: finished, is_playoff: playoff })
 
 describe('getLeaderboardRounds', () => {
   it('incluye una fecha jugada aunque su status siga en open', () => {
@@ -150,12 +150,7 @@ describe('hasPlayoffMatches', () => {
 
 describe('getFinishedRoundNumbers', () => {
   it('incluye solo las fechas con todos sus partidos terminados', () => {
-    const meta = [
-      { round_number: 1, is_finished: true },
-      { round_number: 1, is_finished: true },
-      { round_number: 2, is_finished: true },
-      { round_number: 2, is_finished: false },
-    ]
+    const meta = [match(1), match(1), match(2), match(2, { finished: false })]
     expect(getFinishedRoundNumbers(meta)).toEqual(new Set([1]))
   })
 

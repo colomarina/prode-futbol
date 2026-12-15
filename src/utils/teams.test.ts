@@ -1,16 +1,24 @@
 import { describe, it, expect } from 'vitest'
 import { resolveTeamById, resolveTeamName, resolvePredictedQualifierTeam } from './teams'
+import { makeMatchWithTeams, makePrediction, makeTeam } from '../test/factories'
 
-const LOCAL = { id: 'a', name: 'Racing' }
-const VISITA = { id: 'b', name: 'Banfield' }
+const LOCAL = makeTeam({ id: 'a', name: 'Racing' })
+const VISITA = makeTeam({ id: 'b', name: 'Banfield' })
 
-const PARTIDO = {
+const PARTIDO = makeMatchWithTeams({
   home_team_id: 'a',
   away_team_id: 'b',
   home_team: LOCAL,
   away_team: VISITA,
   is_playoff: true,
-}
+})
+
+const pronostico = (home: number, away: number, qualifier: string | null = null) =>
+  makePrediction({
+    home_prediction: home,
+    away_prediction: away,
+    qualifier_prediction_id: qualifier,
+  })
 
 describe('resolveTeamById', () => {
   it('encuentra local y visitante', () => {
@@ -40,7 +48,11 @@ describe('resolveTeamName', () => {
 
   it('si el id coincide pero el equipo no vino, dice el lado', () => {
     // Pasa cuando la consulta no embebió los equipos: el id está, el nombre no.
-    const sinNombres = { ...PARTIDO, home_team: {}, away_team: {} }
+    const sinNombres = {
+      ...PARTIDO,
+      home_team: makeTeam({ id: 'a', name: '' }),
+      away_team: makeTeam({ id: 'b', name: '' }),
+    }
     expect(resolveTeamName('a', sinNombres)).toBe('Local')
     expect(resolveTeamName('b', sinNombres)).toBe('Visitante')
   })
@@ -48,33 +60,20 @@ describe('resolveTeamName', () => {
 
 describe('resolvePredictedQualifierTeam', () => {
   it('con marcador definido gana el del marcador', () => {
-    expect(resolvePredictedQualifierTeam({ home_prediction: 2, away_prediction: 1 }, PARTIDO)).toBe(
-      LOCAL
-    )
-    expect(resolvePredictedQualifierTeam({ home_prediction: 0, away_prediction: 3 }, PARTIDO)).toBe(
-      VISITA
-    )
+    expect(resolvePredictedQualifierTeam(pronostico(2, 1), PARTIDO)).toBe(LOCAL)
+    expect(resolvePredictedQualifierTeam(pronostico(0, 3), PARTIDO)).toBe(VISITA)
   })
 
   it('en empate manda el equipo elegido a dedo', () => {
-    expect(
-      resolvePredictedQualifierTeam(
-        { home_prediction: 1, away_prediction: 1, qualifier_prediction_id: 'b' },
-        PARTIDO
-      )
-    ).toBe(VISITA)
+    expect(resolvePredictedQualifierTeam(pronostico(1, 1, 'b'), PARTIDO)).toBe(VISITA)
   })
 
   it('en empate sin elegido es null', () => {
-    expect(
-      resolvePredictedQualifierTeam({ home_prediction: 1, away_prediction: 1 }, PARTIDO)
-    ).toBeNull()
+    expect(resolvePredictedQualifierTeam(pronostico(1, 1), PARTIDO)).toBeNull()
   })
 
   it('no aplica si el partido no es de playoff', () => {
     const liga = { ...PARTIDO, is_playoff: false }
-    expect(
-      resolvePredictedQualifierTeam({ home_prediction: 2, away_prediction: 1 }, liga)
-    ).toBeNull()
+    expect(resolvePredictedQualifierTeam(pronostico(2, 1), liga)).toBeNull()
   })
 })

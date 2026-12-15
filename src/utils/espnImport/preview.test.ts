@@ -1,14 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { buildPreview, toSyncPayload } from './preview'
+import { buildPreview, toSyncPayload, type ExistingMatch, type PreviousRoundMatch } from './preview'
+import type { EspnEvent, EspnStatus } from './parse'
+import type { EspnPhase } from './stage'
+import type { TeamAlias } from './teams'
+import { makeTeam } from '../../test/factories'
 
 const NOW = new Date('2026-11-28T12:00:00Z')
-const CUARTOS = { kind: 'playoff', stage: 'cuartos' }
-const REGULAR = { kind: 'regular' }
+const CUARTOS: EspnPhase = { kind: 'playoff', stage: 'cuartos' }
+const REGULAR: EspnPhase = { kind: 'regular' }
 
-const team = id => ({ id, name: id.toUpperCase(), slug: id, logo_url: null })
+const team = (id: string) => makeTeam({ id, name: id.toUpperCase(), slug: id })
 const TEAMS = ['ins', 'riv', 'vel', 'ind', 'ros', 'bar', 'boc', 'gim', 'a', 'b', 'c', 'd'].map(team)
 
-const event = (id, home, away, date, status = 'scheduled') => ({
+const event = (
+  id: string,
+  home: string,
+  away: string,
+  date: string,
+  status: EspnStatus = 'scheduled'
+): EspnEvent => ({
   id,
   date,
   status,
@@ -19,7 +29,14 @@ const event = (id, home, away, date, status = 'scheduled') => ({
 
 const ALIASES = TEAMS.map(t => ({ external_id: `e-${t.id}`, team_id: t.id }))
 
-const finished = (n, home, away, homeScore, awayScore, qualifier = null) => ({
+const finished = (
+  n: number,
+  home: string,
+  away: string,
+  homeScore: number,
+  awayScore: number,
+  qualifier: string | null = null
+): PreviousRoundMatch => ({
   match_number: n,
   is_finished: true,
   home_team_id: home,
@@ -47,7 +64,7 @@ const CUARTOS_EVENTS = [
   event('q3', 'ros', 'bar', '2026-11-29T20:00Z'),
 ]
 
-const target = (events, phase = CUARTOS, roundNumber = 18) => ({
+const target = (events: EspnEvent[], phase: EspnPhase = CUARTOS, roundNumber = 18) => ({
   roundNumber,
   roundName: 'Cuartos de Final',
   phase,
@@ -55,7 +72,13 @@ const target = (events, phase = CUARTOS, roundNumber = 18) => ({
   warnings: [],
 })
 
-const existing = (id, home, away, date, extra = {}) => ({
+const existing = (
+  id: string,
+  home: string,
+  away: string,
+  date: string,
+  extra: Partial<ExistingMatch> = {}
+): ExistingMatch => ({
   id,
   external_id: null,
   home_team_id: home,
@@ -65,7 +88,15 @@ const existing = (id, home, away, date, extra = {}) => ({
   ...extra,
 })
 
-const preview = (events, overrides = {}) =>
+const preview = (
+  events: EspnEvent[],
+  overrides: {
+    phase?: EspnPhase
+    existing?: ExistingMatch[]
+    previousRound?: PreviousRoundMatch[]
+    aliases?: TeamAlias[]
+  } = {}
+) =>
   buildPreview({
     target: target(events, overrides.phase),
     existing: overrides.existing ?? [],

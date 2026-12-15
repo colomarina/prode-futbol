@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { queryKeys } from '../lib/queryKeys'
 import { isHiddenPlayer } from '../constants/hiddenPlayers'
 import { buildTournamentStats, emptyStats, normalizeStats } from '../utils/stats'
-import type { TournamentStats } from '../utils/stats'
+import type { PartialStats, TournamentStats } from '../utils/stats'
 import type { Uuid } from '../types/domain'
 
 /**
@@ -81,7 +81,7 @@ export const usePersonalStats = (userId: Uuid | null, tournamentId: Uuid | null 
       // La RPC devuelve `Json`: no hay forma de que el esquema generado diga más que
       // eso, así que `normalizeStats` es lo único que garantiza la forma. De ahí que
       // sea el único lugar con un cast en toda la cadena de estadísticas.
-      return normalizeStats((rpcData ?? {}) as Partial<TournamentStats>)
+      return normalizeStats((rpcData ?? {}) as PartialStats)
     },
   })
 

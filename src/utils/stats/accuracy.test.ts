@@ -8,9 +8,13 @@ import {
   PREDICTION_KIND,
   GOALS_BONUS_MIN_TOTAL,
 } from './accuracy'
+import { makeAnalyzed } from '../../test/factories'
 
-const partido = (home, away) => ({ home_score: home, away_score: away })
-const pronostico = (home, away, points = 0) => ({
+const partido = (home: number | null, away: number | null) => ({
+  home_score: home,
+  away_score: away,
+})
+const pronostico = (home: number, away: number, points: number | null = 0) => ({
   home_prediction: home,
   away_prediction: away,
   points,
@@ -89,10 +93,10 @@ describe('classifyPrediction', () => {
 describe('buildAccuracyBreakdown', () => {
   // Todos contra un real 2-1, o sea 3 goles totales.
   const analizados = [
-    { match: partido(2, 1), prediction: pronostico(2, 1, 5) }, // pleno,         3 goles → bonus
-    { match: partido(2, 1), prediction: pronostico(3, 2, 3) }, // diferencia,    5 goles
-    { match: partido(2, 1), prediction: pronostico(3, 0, 1) }, // solo ganador,  3 goles → bonus
-    { match: partido(2, 1), prediction: pronostico(0, 2, 0) }, // error,         2 goles
+    makeAnalyzed({ match: partido(2, 1), prediction: pronostico(2, 1, 5) }), // pleno,         3 goles → bonus
+    makeAnalyzed({ match: partido(2, 1), prediction: pronostico(3, 2, 3) }), // diferencia,    5 goles
+    makeAnalyzed({ match: partido(2, 1), prediction: pronostico(3, 0, 1) }), // solo ganador,  3 goles → bonus
+    makeAnalyzed({ match: partido(2, 1), prediction: pronostico(0, 2, 0) }), // error,         2 goles
   ]
 
   it('cuenta cada categoría y suma las dos intermedias en winnerHits', () => {
@@ -131,9 +135,9 @@ describe('sumPoints', () => {
   it('suma los puntos tratando los nulos como cero', () => {
     expect(
       sumPoints([
-        { match: partido(1, 0), prediction: pronostico(1, 0, 5) },
-        { match: partido(1, 0), prediction: pronostico(0, 0, null) },
-        { match: partido(1, 0), prediction: pronostico(0, 1, 2) },
+        makeAnalyzed({ match: partido(1, 0), prediction: pronostico(1, 0, 5) }),
+        makeAnalyzed({ match: partido(1, 0), prediction: pronostico(0, 0, null) }),
+        makeAnalyzed({ match: partido(1, 0), prediction: pronostico(0, 1, 2) }),
       ])
     ).toBe(7)
   })

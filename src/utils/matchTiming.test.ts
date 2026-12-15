@@ -9,6 +9,7 @@ import {
   secondsUntilCutoff,
   getNextActiveRoundNumber,
 } from './matchTiming'
+import type { Match } from '../types/domain'
 
 // Fuente unica de verdad de los tiempos del prode. Si estos tests fallan,
 // se rompio el cierre de pronosticos o la habilitacion de carga de resultados.
@@ -18,7 +19,7 @@ const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
 
 /** Fecha de partido desplazada respecto de NOW. */
-const matchAt = offsetMs => new Date(NOW.getTime() + offsetMs).toISOString()
+const matchAt = (offsetMs: number) => new Date(NOW.getTime() + offsetMs).toISOString()
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -165,11 +166,12 @@ describe('getNextActiveRoundNumber', () => {
   })
 
   it('descarta round_number no numericos', () => {
+    // El tipo dice `number`: esto prueba lo que pasa si la base mandara otra cosa.
     const matches = [
       { round_number: null, match_date: matchAt(HOUR) },
       { round_number: 'x', match_date: matchAt(HOUR) },
       { round_number: 4, match_date: matchAt(HOUR) },
-    ]
+    ] as unknown as Pick<Match, 'round_number' | 'match_date'>[]
 
     expect(getNextActiveRoundNumber(rounds, matches)).toBe(4)
   })

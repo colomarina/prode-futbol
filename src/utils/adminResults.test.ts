@@ -1,16 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import { getPendingResultsRoundNumber, splitByResult } from './adminResults'
+import { makeMatch } from '../test/factories'
 
 const NOW = new Date('2026-11-29T23:00:00Z')
-const hoursAgo = hours => new Date(NOW.getTime() - hours * 3600 * 1000).toISOString()
+const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 3600 * 1000).toISOString()
 
-const match = (round_number, hours, is_finished) => ({
-  id: `${round_number}-${hours}-${is_finished}`,
-  round_number,
-  match_date: hoursAgo(hours),
-  is_finished,
-  is_playoff: true,
-})
+const match = (round_number: number, hours: number, is_finished: boolean) =>
+  makeMatch({
+    id: `${round_number}-${hours}-${is_finished}`,
+    round_number,
+    match_date: hoursAgo(hours),
+    is_finished,
+    is_playoff: true,
+  })
 
 describe('getPendingResultsRoundNumber', () => {
   it('elige la fecha con un partido cargable sin resultado', () => {
