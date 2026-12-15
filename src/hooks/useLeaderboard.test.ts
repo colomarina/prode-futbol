@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createSupabaseMock } from '../test/supabaseMock'
+import { createSupabaseMock, type SupabaseMock } from '../test/supabaseMock'
+import { definido } from '../test/assert'
 
-let mock
+let mock: SupabaseMock
 
 vi.mock('../lib/supabase', () => ({
   get supabase() {
@@ -9,7 +10,12 @@ vi.mock('../lib/supabase', () => ({
   },
 }))
 
-const perfil = (id, nombre) => ({ id, username: id, full_name: nombre, avatar_url: null })
+const perfil = (id: string, nombre: string) => ({
+  id,
+  username: id,
+  full_name: nombre,
+  avatar_url: null,
+})
 
 const ROUND_SCORES = [
   { user_id: 'u-ana', total_points: 10, round_number: 1, profiles: perfil('u-ana', 'Ana Gomez') },
@@ -54,8 +60,12 @@ describe('fetchLeaderboardData', () => {
 
     // Leo Sanchez esta en la lista de ocultos y no tiene que aparecer.
     expect(tabla.map(entry => entry.id)).toEqual(['u-zoe', 'u-ana'])
-    expect(tabla.find(entry => entry.id === 'u-ana').total_points).toBe(15)
-    expect(tabla.find(entry => entry.id === 'u-ana').rounds_played).toBe(2)
+    const ana = definido(
+      tabla.find(entry => entry.id === 'u-ana'),
+      'la fila de Ana'
+    )
+    expect(ana.total_points).toBe(15)
+    expect(ana.rounds_played).toBe(2)
   })
 
   it('nunca consulta round_scores sin filtrar por torneo', async () => {

@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createSupabaseMock } from '../test/supabaseMock'
+import { createSupabaseMock, type SupabaseMock } from '../test/supabaseMock'
+import { createQueryWrapper } from '../test/queryWrapper'
 
-let mock
+let mock: SupabaseMock
 
 vi.mock('../lib/supabase', () => ({
   get supabase() {
@@ -36,7 +36,7 @@ const PRONOSTICO = {
   away_prediction: 0,
 }
 
-const ok = data => ({ data, error: null })
+const ok = (data: unknown) => ({ data, error: null })
 const falla = { data: null, error: { message: 'boom' } }
 
 const tablas = (overrides = {}) => ({
@@ -47,16 +47,7 @@ const tablas = (overrides = {}) => ({
   ...overrides,
 })
 
-const createWrapper = () => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  })
-  const wrapper = ({ children }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  )
-
-  return wrapper
-}
+const createWrapper = () => createQueryWrapper().wrapper
 
 const cargarHook = async () => (await import('./useAllPredictions')).useAllPredictions
 

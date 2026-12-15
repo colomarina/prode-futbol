@@ -1,14 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createSupabaseMock } from '../test/supabaseMock'
+import { createSupabaseMock, type SupabaseMock } from '../test/supabaseMock'
+import { createQueryWrapper } from '../test/queryWrapper'
 
 const MATCHES = [
   { id: 'm1', round_number: 4, match_date: '2026-08-01T20:00:00.000Z' },
   { id: 'm2', round_number: 4, match_date: '2026-08-01T22:00:00.000Z' },
 ]
 
-let mock
+let mock: SupabaseMock
 
 vi.mock('../lib/supabase', () => ({
   get supabase() {
@@ -16,17 +16,7 @@ vi.mock('../lib/supabase', () => ({
   },
 }))
 
-const createWrapper = () => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  })
-
-  const wrapper = ({ children }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  )
-
-  return wrapper
-}
+const createWrapper = () => createQueryWrapper().wrapper
 
 /**
  * La referencia de `matches` tiene que sobrevivir a un re-render.

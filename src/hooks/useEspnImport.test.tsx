@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createSupabaseMock } from '../test/supabaseMock'
+import { createSupabaseMock, type MockResult, type SupabaseMock } from '../test/supabaseMock'
+import { makeMatch, makeTeam } from '../test/factories'
+import { definido } from '../test/assert'
+import type { Tournament } from '../types/domain'
+import { createQueryWrapper } from '../test/queryWrapper'
 import quarterfinals from '../utils/espnImport/fixtures/scoreboard-20261129.json'
 
 const NOW = new Date('2026-11-28T12:00:00.000Z')
-const SANDBOX = { id: 't1', slug: 'test-sandbox' }
+type Torneo = Pick<Tournament, 'id' | 'slug'>
 
-let mock
+const SANDBOX: Torneo = { id: 't1', slug: 'test-sandbox' }
+
+let mock: SupabaseMock
 
 vi.mock('../lib/supabase', () => ({
   get supabase() {
@@ -15,20 +20,21 @@ vi.mock('../lib/supabase', () => ({
   },
 }))
 
-const octavo = (n, home, away) => ({
-  id: `o${n}`,
-  round_number: 17,
-  match_number: n,
-  match_date: '2026-11-22T20:00:00Z',
-  is_finished: true,
-  is_playoff: true,
-  external_id: null,
-  home_team_id: home,
-  away_team_id: away,
-  home_score: 1,
-  away_score: 0,
-  qualifier_team_id: null,
-})
+const octavo = (n: number, home: string, away: string) =>
+  makeMatch({
+    id: `o${n}`,
+    round_number: 17,
+    match_number: n,
+    match_date: '2026-11-22T20:00:00Z',
+    is_finished: true,
+    is_playoff: true,
+    external_id: null,
+    home_team_id: home,
+    away_team_id: away,
+    home_score: 1,
+    away_score: 0,
+    qualifier_team_id: null,
+  })
 
 const OCTAVOS = [
   octavo(1, 'ins', 'x1'),
@@ -48,17 +54,9 @@ const ALIASES = [
   { external_id: '9', team_id: 'gim' },
 ]
 
-const createWrapper = () => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  })
-  const wrapper = ({ children }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  )
-  return { wrapper, queryClient }
-}
+const createWrapper = createQueryWrapper
 
-const setup = async (rpcResults = {}) => {
+const setup = async (rpcResults: Record<string, MockResult> = {}) => {
   mock = createSupabaseMock(
     {
       matches: { data: OCTAVOS, error: null },
@@ -69,9 +67,9 @@ const setup = async (rpcResults = {}) => {
   )
   const { wrapper } = createWrapper()
   const { useEspnImport } = await import('./useEspnImport')
-  return renderHook(({ tournament }) => useEspnImport(tournament), {
+  return renderHook(({ tournament }: { tournament: Torneo | null }) => useEspnImport(tournament), {
     wrapper,
-    initialProps: { tournament: SANDBOX },
+    initialProps: { tournament: SANDBOX as Torneo | null },
   })
 }
 
@@ -112,8 +110,8 @@ describe('useEspnImport', () => {
     act(() => result.current.search())
     await waitFor(() => expect(result.current.rows).toHaveLength(2))
 
-    expect(result.current.target.roundNumber).toBe(18)
-    expect(result.current.target.roundName).toBe('Cuartos de Final')
+    expect(result.current.target?.roundNumber).toBe(18)
+    expect(result.current.target?.roundName).toBe('Cuartos de Final')
     expect(result.current.rows.map(r => [r.kind, r.matchNumber])).toEqual([
       ['new', 3],
       ['new', 4],
@@ -149,7 +147,7 @@ describe('useEspnImport', () => {
     act(() => result.current.search())
     await waitFor(() => expect(result.current.error).not.toBeNull())
 
-    expect(result.current.error.message).toBe('ESPN respondió 500')
+    expect(result.current.error?.message).toBe('ESPN respondió 500')
     expect(result.current.rows).toEqual([])
   })
 
@@ -161,13 +159,13 @@ describe('useEspnImport', () => {
     act(() => result.current.search())
     await waitFor(() => expect(result.current.rows).toHaveLength(2))
 
-    let response
+    let response: Awaited<ReturnType<typeof result.current.confirm>> | undefined
     await act(async () => {
       response = await result.current.confirm({}, {})
     })
 
     expect(response).toEqual({ data: summary, error: null })
-    const [name, args] = mock.supabase.rpc.mock.calls.at(-1)
+    const [name, args] = definido(mock.supabase.rpc.mock.calls.at(-1), 'la llamada a la RPC')
     expect(name).toBe('admin_sync_round')
     expect(args).toMatchObject({
       p_tournament_id: 't1',
@@ -175,7 +173,7 @@ describe('useEspnImport', () => {
       p_round_name: 'Cuartos de Final',
       p_aliases: [],
     })
-    expect(args.p_matches.map(m => m.match_number)).toEqual([3, 4])
+    expect(args).toMatchObject({ p_matches: [{ match_number: 3 }, { match_number: 4 }] })
   })
 
   it('un error de la RPC vuelve en el contrato', async () => {
@@ -187,17 +185,17 @@ describe('useEspnImport', () => {
     act(() => result.current.search())
     await waitFor(() => expect(result.current.rows).toHaveLength(2))
 
-    let response
+    let response: Awaited<ReturnType<typeof result.current.confirm>> | undefined
     await act(async () => {
       response = await result.current.confirm({}, {})
     })
-    expect(response.data).toBeNull()
-    expect(response.error.message).toBe('Solo admin')
+    expect(definido(response).data).toBeNull()
+    expect(definido(response).error?.message).toBe('Solo admin')
   })
 
   it('ofrece para elegir solo los equipos del torneo', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => quarterfinals }))
-    const team = (id, name) => ({ id, name, slug: id, logo_url: null })
+    const team = (id: string, name: string) => makeTeam({ id, name, slug: id })
     mock = createSupabaseMock({
       matches: { data: [octavo(1, 'boc', 'gim'), octavo(2, 'riv', 'ind')], error: null },
       team_external_ids: { data: ALIASES, error: null },
@@ -223,7 +221,7 @@ describe('useEspnImport', () => {
 
   it('en un torneo sin partidos ofrece todos los equipos', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => quarterfinals }))
-    const team = (id, name) => ({ id, name, slug: id, logo_url: null })
+    const team = (id: string, name: string) => makeTeam({ id, name, slug: id })
     mock = createSupabaseMock({
       matches: { data: [], error: null },
       team_external_ids: { data: ALIASES, error: null },

@@ -3,7 +3,15 @@ import { render, fireEvent, screen } from '@testing-library/react'
 import { useDialogBehavior, __dialogosAbiertos } from './useDialogBehavior'
 
 /** Un diálogo mínimo, con dos botones para poder probar el ciclo del Tab. */
-function Dialogo({ isOpen, onClose, id = 'd' }) {
+function Dialogo({
+  isOpen,
+  onClose,
+  id = 'd',
+}: {
+  isOpen: boolean
+  onClose: () => void
+  id?: string
+}) {
   const { contenedorRef } = useDialogBehavior(isOpen, onClose)
   if (!isOpen) return null
 

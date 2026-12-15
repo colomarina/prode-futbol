@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createSupabaseMock } from '../test/supabaseMock'
+import { createSupabaseMock, type SupabaseMock } from '../test/supabaseMock'
+import { createQueryWrapper } from '../test/queryWrapper'
 
 const V2 = 'get_round_predictions_summary_by_tournament_v2'
 const SCOPED = 'get_round_predictions_summary_by_tournament'
@@ -17,7 +17,7 @@ const FILA = {
   round_number: 4,
 }
 
-let mock
+let mock: SupabaseMock
 
 vi.mock('../lib/supabase', () => ({
   get supabase() {
@@ -25,16 +25,7 @@ vi.mock('../lib/supabase', () => ({
   },
 }))
 
-const createWrapper = () => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  })
-  const wrapper = ({ children }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  )
-
-  return wrapper
-}
+const createWrapper = () => createQueryWrapper().wrapper
 
 const nombresLlamados = () => mock.supabase.rpc.mock.calls.map(([name]) => name)
 

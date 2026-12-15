@@ -21,7 +21,10 @@ type OnOrder = (column: string, options?: unknown) => void
  * (`vi.mock('../lib/supabase')`), así que el compilador nunca los compara, y
  * describir el builder de supabase-js acá sería copiar su tipo sin ganar nada.
  */
-export const createQueryResult = (result: QueryResult, onFilter?: OnFilter, onOrder?: OnOrder) => {
+/** Un resultado ya resuelto, o una promesa para controlar cuándo llega. */
+export type MockResult = QueryResult | PromiseLike<QueryResult>
+
+export const createQueryResult = (result: MockResult, onFilter?: OnFilter, onOrder?: OnOrder) => {
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn((column: string, value: unknown) => {
@@ -59,8 +62,8 @@ interface QueryRecord {
  * cuántas veces se consultó cada una.
  */
 export const createSupabaseMock = (
-  resultsByTable: Record<string, QueryResult>,
-  rpcResults: Record<string, QueryResult> = {}
+  resultsByTable: Record<string, MockResult>,
+  rpcResults: Record<string, MockResult> = {}
 ) => {
   const callsByTable: Record<string, number> = {}
   const queries: QueryRecord[] = []
@@ -95,3 +98,5 @@ export const createSupabaseMock = (
     },
   }
 }
+
+export type SupabaseMock = ReturnType<typeof createSupabaseMock>

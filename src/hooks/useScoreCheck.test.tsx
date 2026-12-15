@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createSupabaseMock } from '../test/supabaseMock'
+import { createSupabaseMock, type SupabaseMock } from '../test/supabaseMock'
+import { createQueryWrapper } from '../test/queryWrapper'
+import { definido } from '../test/assert'
 
 const DIFERENCIA = {
   round_number: 19,
@@ -12,7 +13,7 @@ const DIFERENCIA = {
   wrong_predictions: 0,
 }
 
-let mock
+let mock: SupabaseMock
 
 vi.mock('../lib/supabase', () => ({
   get supabase() {
@@ -20,16 +21,7 @@ vi.mock('../lib/supabase', () => ({
   },
 }))
 
-const createWrapper = () => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  })
-  const wrapper = ({ children }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  )
-
-  return wrapper
-}
+const createWrapper = () => createQueryWrapper().wrapper
 
 const nombresLlamados = () => mock.supabase.rpc.mock.calls.map(([name]) => name)
 
@@ -101,7 +93,7 @@ describe('useScoreCheck', () => {
 
     const { result } = renderHook(() => useScoreCheck('t1'), { wrapper: createWrapper() })
 
-    let respuesta
+    let respuesta: Awaited<ReturnType<typeof result.current.recalculate>> | undefined
     await act(async () => {
       respuesta = await result.current.recalculate()
     })
@@ -125,12 +117,12 @@ describe('useScoreCheck', () => {
 
     const { result } = renderHook(() => useScoreCheck('t1'), { wrapper: createWrapper() })
 
-    let respuesta
+    let respuesta: Awaited<ReturnType<typeof result.current.recalculate>> | undefined
     await act(async () => {
       respuesta = await result.current.recalculate()
     })
 
-    expect(respuesta.data).toBeNull()
-    expect(respuesta.error.message).toBe('Solo admin')
+    expect(definido(respuesta).data).toBeNull()
+    expect(definido(respuesta).error?.message).toBe('Solo admin')
   })
 })

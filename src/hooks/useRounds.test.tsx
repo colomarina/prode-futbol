@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createSupabaseMock } from '../test/supabaseMock'
+import { createSupabaseMock, type QueryResult, type SupabaseMock } from '../test/supabaseMock'
+import { createQueryWrapper } from '../test/queryWrapper'
 
 const NOW = new Date('2026-08-07T20:00:00.000Z')
 const HOUR = 60 * 60 * 1000
@@ -20,7 +20,7 @@ const MATCHES_T2 = [
   { id: 'm9', round_number: 1, match_date: new Date(NOW.getTime() + 8 * HOUR).toISOString() },
 ]
 
-let mock
+let mock: SupabaseMock
 
 vi.mock('../lib/supabase', () => ({
   get supabase() {
@@ -28,18 +28,7 @@ vi.mock('../lib/supabase', () => ({
   },
 }))
 
-/** Un cliente por test: sin retry y sin cache entre tests. */
-const createWrapper = () => {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-  })
-
-  const wrapper = ({ children }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  )
-
-  return { wrapper, queryClient }
-}
+const createWrapper = createQueryWrapper
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -138,8 +127,8 @@ describe('useRounds', () => {
     // primero. Con la lista de partidos vacia, getNextActiveRoundNumber cae a su
     // ultimo fallback y devuelve el round_number mas alto: 17. Los consumidores
     // tomaban esa fecha como definitiva y pedian sus partidos y pronosticos.
-    let resolverPartidos
-    const partidosPendientes = new Promise(resolve => {
+    let resolverPartidos: (value: QueryResult) => void = () => {}
+    const partidosPendientes = new Promise<QueryResult>(resolve => {
       resolverPartidos = resolve
     })
 
