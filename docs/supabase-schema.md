@@ -13,14 +13,14 @@ PR.
 Los estados no son enums de Postgres, así que el esquema generado los da como `string | null`.
 Valores válidos (verificado contra `supabase/schema.sql` el 15/12):
 
-| Tabla.columna | Valores | Default |
-|---|---|---|
-| `tournaments.status` | `upcoming`, `active`, `finished` | `upcoming` |
-| `tournaments.type` | `league`, `world_cup`, `cup` | `league` |
-| `rounds.status` | `pending`, `open`, `locked`, `finished` | `pending` |
-| `matches.playoff_stage` | `32avos`, `16avos`, `octavos`, `cuartos`, `semifinal`, `final` (o NULL) | NULL |
-| `profiles.role` | `admin`, `user` | `user` |
-| `world_cup_*.argentina_stage` | `fase_de_grupos`, `dieciseisavos`, `octavos`, `cuartos`, `semifinal`, `tercer_puesto`, `subcampeon`, `campeon` (o NULL) | NULL |
+| Tabla.columna                 | Valores                                                                                                                 | Default    |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `tournaments.status`          | `upcoming`, `active`, `finished`                                                                                        | `upcoming` |
+| `tournaments.type`            | `league`, `world_cup`, `cup`                                                                                            | `league`   |
+| `rounds.status`               | `pending`, `open`, `locked`, `finished`                                                                                 | `pending`  |
+| `matches.playoff_stage`       | `32avos`, `16avos`, `octavos`, `cuartos`, `semifinal`, `final` (o NULL)                                                 | NULL       |
+| `profiles.role`               | `admin`, `user`                                                                                                         | `user`     |
+| `world_cup_*.argentina_stage` | `fase_de_grupos`, `dieciseisavos`, `octavos`, `cuartos`, `semifinal`, `tercer_puesto`, `subcampeon`, `campeon` (o NULL) | NULL       |
 
 Otros CHECKs: los goles de `predictions` son `>= 0` y `world_cup_bonus_scores.total_points` va de
 0 a 50, igual que `WORLD_CUP_BONUS_MAX_POINTS` en `src/constants/worldCupBonus.ts`.
@@ -65,29 +65,29 @@ volver a tomarlo: `select * from pg_policies where schemaname = 'public'`.
 `postgres`, que tiene `BYPASSRLS` y es dueño de las tablas (ninguna tiene `FORCE RLS`). Por
 eso `round_scores` no necesita ninguna policy de escritura.
 
-| Tabla | Lectura | Escritura |
-|---|---|---|
-| `predictions` | Todos **+ RESTRICTIVE**: los propios, o los de partidos con `match_date <= now()` | INSERT y UPDATE del dueño. **RESTRICTIVE**: solo en torneos `active`. Además el trigger `trg_guard_prediction_write` |
-| `round_scores` | Todos | **Ninguna** desde la API |
-| `matches`, `teams`, `rounds` | Todos | Solo `is_admin()` |
-| `tournaments` | Todos | INSERT y UPDATE solo admin (por `profiles.role`) |
-| `profiles` | Todos | INSERT y UPDATE del dueño. El trigger `trg_prevent_profile_role_change` (BEFORE INSERT OR UPDATE) impide elegir el `role` al crear el perfil y cambiarlo después |
-| `team_external_ids` | Solo admin | Solo por `admin_sync_round` |
-| `world_cup_predictions` | El dueño o el admin | INSERT y UPDATE del dueño si no está bloqueado (`world_cup_is_locked`) |
-| `world_cup_teams`, `world_cup_bonus_config`, `world_cup_bonus_scores`, `world_cup_official_results` | Todos | Solo `is_admin()` |
-| `payments`, `payment_allocations`, `round_finances`, `round_payments` | Admin. `round_finances` lo leen los autenticados; `round_payments`, el dueño | Solo admin |
+| Tabla                                                                                               | Lectura                                                                           | Escritura                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `predictions`                                                                                       | Todos **+ RESTRICTIVE**: los propios, o los de partidos con `match_date <= now()` | INSERT y UPDATE del dueño. **RESTRICTIVE**: solo en torneos `active`. Además el trigger `trg_guard_prediction_write`                                             |
+| `round_scores`                                                                                      | Todos                                                                             | **Ninguna** desde la API                                                                                                                                         |
+| `matches`, `teams`, `rounds`                                                                        | Todos                                                                             | Solo `is_admin()`                                                                                                                                                |
+| `tournaments`                                                                                       | Todos                                                                             | INSERT y UPDATE solo admin (por `profiles.role`)                                                                                                                 |
+| `profiles`                                                                                          | Todos                                                                             | INSERT y UPDATE del dueño. El trigger `trg_prevent_profile_role_change` (BEFORE INSERT OR UPDATE) impide elegir el `role` al crear el perfil y cambiarlo después |
+| `team_external_ids`                                                                                 | Solo admin                                                                        | Solo por `admin_sync_round`                                                                                                                                      |
+| `world_cup_predictions`                                                                             | El dueño o el admin                                                               | INSERT y UPDATE del dueño si no está bloqueado (`world_cup_is_locked`)                                                                                           |
+| `world_cup_teams`, `world_cup_bonus_config`, `world_cup_bonus_scores`, `world_cup_official_results` | Todos                                                                             | Solo `is_admin()`                                                                                                                                                |
+| `payments`, `payment_allocations`, `round_finances`, `round_payments`                               | Admin. `round_finances` lo leen los autenticados; `round_payments`, el dueño      | Solo admin                                                                                                                                                       |
 
 Triggers propios:
 
-| Tabla | Trigger | Qué hace |
-|---|---|---|
-| `auth.users` | `on_auth_user_created` | `handle_new_user`: crea el perfil copiando solo `username` y `full_name` de la metadata |
-| `matches` | `update_points_on_match_result` | Ver "Cálculo de puntos" |
-| `predictions` | `trg_guard_prediction_write` | Solo para escrituras de la API (`current_user` `authenticated`/`anon`): no deja escribir `points` y descarta sin error la fila de un partido ya empezado |
-| `profiles` | `trg_prevent_profile_role_change` | Por la API (con JWT): un perfil nuevo nace `user` y el `role` no se puede cambiar. Sin JWT (panel, `service_role`, `handle_new_user`) no interviene |
-| `rounds` | `check_round_status_transition` | Valida transiciones de `status` |
-| `world_cup_predictions` | `trg_validate_world_cup_prediction_teams` | Valida que los equipos sean del torneo |
-| varias | `*_updated_at` | Mantienen `updated_at` |
+| Tabla                   | Trigger                                   | Qué hace                                                                                                                                                 |
+| ----------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth.users`            | `on_auth_user_created`                    | `handle_new_user`: crea el perfil copiando solo `username` y `full_name` de la metadata                                                                  |
+| `matches`               | `update_points_on_match_result`           | Ver "Cálculo de puntos"                                                                                                                                  |
+| `predictions`           | `trg_guard_prediction_write`              | Solo para escrituras de la API (`current_user` `authenticated`/`anon`): no deja escribir `points` y descarta sin error la fila de un partido ya empezado |
+| `profiles`              | `trg_prevent_profile_role_change`         | Por la API (con JWT): un perfil nuevo nace `user` y el `role` no se puede cambiar. Sin JWT (panel, `service_role`, `handle_new_user`) no interviene      |
+| `rounds`                | `check_round_status_transition`           | Valida transiciones de `status`                                                                                                                          |
+| `world_cup_predictions` | `trg_validate_world_cup_prediction_teams` | Valida que los equipos sean del torneo                                                                                                                   |
+| varias                  | `*_updated_at`                            | Mantienen `updated_at`                                                                                                                                   |
 
 ## Cálculo de puntos
 
