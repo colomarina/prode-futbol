@@ -124,10 +124,10 @@ Resueltas el 14/12:
 - **El esqueleto de pronósticos no reserva lugar para los avisos**, a propósito: se dibuja antes
   de tener los datos, y reservarlo siempre dejaría un hueco en el caso común.
 
-Queda:
-
-- **`/admin/mundial` nunca se abrió después de la fase 8**: `AdminRoute` exige torneo no
-  finalizado y el único Mundial está `finished`. Se prueba con el próximo Mundial activo.
+- **`/admin/mundial`** (cerrado el 15/12): no se puede abrir porque `AdminRoute` exige torneo no
+  finalizado y el único Mundial está `finished`. Ahora la cubre `AdminWorldCupBonus.test.tsx`, y
+  se recorrió en el navegador simulando el Mundial activo (interceptando `tournaments`) con las
+  escrituras cortadas: carga, los tres botones arman la RPC correcta y no hay errores.
 
 ## 5. Bancos de prueba
 
