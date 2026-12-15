@@ -2,9 +2,8 @@
  * El contrato de las estadísticas personales.
  *
  * Hasta ahora era implícito: la forma la definía el literal `emptyStats` y la
- * pantalla leía `stats.metrics.totalPoints` de memoria. Como el mismo objeto llega
- * por dos caminos —calculado acá o traído de la RPC `get_personal_stats`—, tenerlo
- * escrito es lo que permite que `normalizeStats` garantice algo.
+ * pantalla leía `stats.metrics.totalPoints` de memoria. Tenerlo escrito es lo que
+ * hace que `buildTournamentStats` y la pantalla no puedan desalinearse.
  *
  * Todos los tipos que abren con `Round*` o terminan en `Entry` son intermedios: no
  * salen de la base ni llegan a la pantalla, viven entre los módulos de esta

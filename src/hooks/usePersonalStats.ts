@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { queryKeys } from '../lib/queryKeys'
 import { isHiddenPlayer } from '../constants/hiddenPlayers'
-import { buildTournamentStats, emptyStats, normalizeStats } from '../utils/stats'
-import type { PartialStats, TournamentStats } from '../utils/stats'
+import { buildTournamentStats, emptyStats } from '../utils/stats'
+import type { TournamentStats } from '../utils/stats'
 import type { Uuid } from '../types/domain'
 
 /**
@@ -69,25 +69,21 @@ const fetchTournamentStats = async (userId: Uuid, tournamentId: Uuid): Promise<T
 export const usePersonalStats = (userId: Uuid | null, tournamentId: Uuid | null = null) => {
   const { data, isPending, error, refetch } = useQuery({
     queryKey: queryKeys.personalStats(tournamentId, userId),
-    enabled: Boolean(userId),
+    // Sin torneo no se consulta. Antes esa rama llamaba a la RPC `get_personal_stats`,
+    // que no filtra por torneo: mezclaba las estadísticas de todos.
+    enabled: Boolean(userId) && Boolean(tournamentId),
     queryFn: async (): Promise<TournamentStats> => {
       // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
-      if (!userId) throw new Error('No hay una sesión activa')
-      if (tournamentId) return fetchTournamentStats(userId, tournamentId)
-
-      const { data: rpcData, error: rpcError } = await supabase.rpc('get_personal_stats')
-
-      if (rpcError) throw rpcError
-      // La RPC devuelve `Json`: no hay forma de que el esquema generado diga más que
-      // eso, así que `normalizeStats` es lo único que garantiza la forma. De ahí que
-      // sea el único lugar con un cast en toda la cadena de estadísticas.
-      return normalizeStats((rpcData ?? {}) as PartialStats)
+      if (!userId || !tournamentId) throw new Error('Falta la sesión o el torneo')
+      return fetchTournamentStats(userId, tournamentId)
     },
   })
 
+  const enabled = Boolean(userId) && Boolean(tournamentId)
+
   return {
-    stats: userId ? (data ?? null) : emptyStats,
-    loading: Boolean(userId) && isPending,
+    stats: enabled ? (data ?? null) : emptyStats,
+    loading: enabled && isPending,
     // El mensaje se mantiene genérico: el error crudo de Postgres no le dice
     // nada al usuario.
     error: error ? 'No se pudieron cargar las estadísticas personales' : null,

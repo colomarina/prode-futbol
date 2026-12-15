@@ -26,17 +26,17 @@ export const useMatches = (roundNumber: number | null = null, tournamentId: Uuid
 
   const { data, isPending, error, refetch } = useQuery({
     queryKey: queryKeys.matchesByRound(tournamentId, roundNumber),
-    enabled: Boolean(roundNumber),
+    // Sin torneo no se consulta: los `round_number` se repiten entre torneos, así que
+    // filtrar solo por fecha mezclaría partidos de todos.
+    enabled: Boolean(tournamentId) && Boolean(roundNumber),
     queryFn: async (): Promise<MatchWithTeams[]> => {
       // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
-      if (!roundNumber) throw new Error('No hay fecha elegida')
-      let query = supabase.from('matches').select(MATCH_WITH_TEAMS).eq('round_number', roundNumber)
-
-      if (tournamentId) {
-        query = query.eq('tournament_id', tournamentId)
-      }
-
-      const { data: matches, error: matchesError } = await query
+      if (!tournamentId || !roundNumber) throw new Error('Falta el torneo o la fecha')
+      const { data: matches, error: matchesError } = await supabase
+        .from('matches')
+        .select(MATCH_WITH_TEAMS)
+        .eq('tournament_id', tournamentId)
+        .eq('round_number', roundNumber)
         .order('match_date', { ascending: true })
         .order('match_number', { ascending: true })
 
@@ -144,9 +144,9 @@ export const useMatches = (roundNumber: number | null = null, tournamentId: Uuid
 
   return {
     matches,
-    // Sin roundNumber la query queda deshabilitada y React Query la reporta como
-    // pendiente para siempre; para el consumidor eso no es "cargando".
-    loading: Boolean(roundNumber) && isPending,
+    // Sin torneo o sin fecha la query queda deshabilitada y React Query la reporta
+    // como pendiente para siempre; para el consumidor eso no es "cargando".
+    loading: Boolean(tournamentId) && Boolean(roundNumber) && isPending,
     error: error ? error.message : null,
     fetchMatches: refetch,
     createMatch,
