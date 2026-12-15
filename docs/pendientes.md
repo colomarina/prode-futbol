@@ -33,8 +33,7 @@ Nada de esta lista bloquea nada. Cada punto dice qué es y si conviene hacerlo.
 | 2   | [Importador de ESPN: limitaciones conocidas](#2-importador-de-espn-limitaciones-conocidas) | limitación | nulo: validado en producción                       |
 | 3   | [Esquema: lo que queda](#3-esquema-lo-que-queda)                                           | SQL        | nulo: quedan solo las tablas de pagos, a propósito |
 | 4   | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas)                          | producto   | nulo: queda solo `/admin/mundial`                  |
-| 5   | [TypeScript: hooks sin scope](#5-typescript-hooks-sin-scope)                               | código     | ninguno: resuelto                                  |
-| 6   | [Bancos de prueba](#6-bancos-de-prueba)                                                    | referencia | nulo                                               |
+| 5   | [Bancos de prueba](#5-bancos-de-prueba)                                                    | referencia | nulo                                               |
 
 ---
 
@@ -137,40 +136,7 @@ Queda:
 - **`/admin/mundial` nunca se abrió después de la fase 8**: `AdminRoute` exige torneo no
   finalizado y el único Mundial está `finished`. Se prueba con el próximo Mundial activo.
 
-## 5. TypeScript: hooks sin scope
-
-**`strict` está prendido entero desde el 15/12** (PR B): eran 126 errores de `strictNullChecks`
-y 82 de `noImplicitAny`. Cómo se resolvió está en `CLAUDE.md`, "TypeScript". Los argumentos
-del bonus del Mundial se arreglaron en la base, con `default null`
-(`supabase/migrations/…_bonus_mundial_args_nullables.sql`).
-
-**El test intermitente era `lib/supabase.test.ts`**: la primera carga de
-`@supabase/supabase-js` (~3,5 s) caía adentro del primer test y bajo carga pasaba los 5 s de
-timeout. Se precarga en un `beforeAll`. En 10 corridas seguidas las dos fallas que hubo fueron
-por sobrecarga de la máquina (workers que no arrancaban), no por un test.
-
-Después, ya con eso arreglado, `Playoffs.test.tsx` ("al cambiar de torneo vuelve a abrir en la
-ronda en curso") falló una vez en la suite completa y pasó en las 5 corridas siguientes. Es
-sincrónico, así que lo único que lo corta es el timeout; el mensaje no quedó guardado. Si
-vuelve, correr con `--reporter=verbose > log` y mirar el error antes de tocarlo: acotar sus
-`getByRole` a la `tablist` se probó y no lo hace más rápido (~300 ms igual).
-
-**Los tests están en TypeScript desde el 15/12** (PR C): los 76 archivos, con fixtures armados
-por `src/test/factories.ts`. `tsc` los chequea y se fue `allowJs`. Al tiparlos aparecieron dos
-tipos que mentían: `normalizeStats` prometía recibir los grupos completos cuando existía para
-completar los que la RPC devolvía a medias (se borró después, ver abajo), y
-`countByProgressLevel` pedía la fila entera del progreso para leer un campo.
-
-**Los hooks exigen el torneo desde el 15/12**: `useMatches`, `usePredictions` y
-`usePersonalStats` filtraban por torneo solo si había uno, así que sin torneo consultaban sin
-scope. Ahora el torneo va en `enabled`, igual que en `useLeaderboard`. `usePersonalStats` sin
-torneo llamaba a la RPC `get_personal_stats`, que no filtra: esa rama se borró junto con
-`normalizeStats`, que existía solo para completar lo que devolvía. En el mismo PR, los `catch` de
-`useEspnImport` y `useScoreCheck` pasan por `toMutationError` en vez de `error as Error`.
-
-No queda nada abierto en este punto.
-
-## 6. Bancos de prueba
+## 5. Bancos de prueba
 
 Los pronósticos sueltos de `test-colo` se borraron el 15/12
 (`supabase/migrations/20261215121645_limpieza_pronosticos_test_colo.sql`). Lo que queda es a
@@ -180,9 +146,8 @@ propósito:
   guardado de pronósticos: se mueven sus horarios al futuro, se prueba y se restauran (receta al
   principio de `docs/sandbox-partidos-futuros.sql`). Llega hasta la fecha 17. El alias de
   Gimnasia en `team_external_ids` (ESPN `9`) vale para todos los torneos.
-  "Verificar puntos" marca 6 diferencias en las fechas 6 y 7 (al 15/12): son pronósticos de
-  agosto de partidos sin terminar, guardados con `points = 0` donde la regla espera `null`. No
-  mueven ningún total; recalcular el sandbox las limpia.
+  "Verificar puntos" da 0 diferencias desde el 15/12: el recálculo arregló 11 pronósticos de
+  las fechas 6 y 7 y creó los totales de fecha que faltaban, en 0.
 - **`test-vacio`** (`finished`, 2 partidos): el banco del modo consulta, para probar un torneo
   cerrado sin tocar uno real.
 

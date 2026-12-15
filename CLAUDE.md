@@ -29,6 +29,8 @@ Para testear un hook de datos: `src/test/supabaseMock.ts` arma un mock del query
 
 CI en `.github/workflows/ci.yml`: corre `lint`, `typecheck`, `format:check`, `test` y `build` en cada push a `main` y en cada PR.
 
+**Tests intermitentes**: casi siempre son la máquina, no el test. Bajo carga, Vitest a veces reporta menos archivos de los que hay (69 de 76) sin ninguna falla, o un worker no arranca: repetir la corrida antes de tocar nada. `lib/supabase.test.ts` precarga `@supabase/supabase-js` en un `beforeAll` porque la primera carga (~3,5 s) caía adentro del primer test y pasaba el timeout. `Playoffs.test.tsx` ("al cambiar de torneo vuelve a abrir en la ronda en curso") falló una vez en la suite completa sin dejar el mensaje: si vuelve, correr con `--reporter=verbose > log` y leer el error antes de tocarlo (acotar sus `getByRole` a la `tablist` ya se probó y no lo acelera).
+
 ## TypeScript (fase 7, terminada)
 
 **`src/` está entero en TypeScript, tests incluidos**: no queda ningún `.js`/`.jsx`.
