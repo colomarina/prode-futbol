@@ -20,6 +20,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { queryKeys } from '../lib/queryKeys'
 import type { Fn, Uuid } from '../types/domain'
+import { toMutationError } from '../utils/toMutationError'
 
 type VerifyRow = Fn<'admin_verify_scores'>['Returns'][number]
 
@@ -93,7 +94,7 @@ export const useScoreCheck = (tournamentId: Uuid | null | undefined) => {
       const data = await mutateAsync()
       return { data, error: null }
     } catch (error) {
-      return { data: null, error: error as Error }
+      return { data: null, error: toMutationError(error) }
     }
   }, [mutateAsync])
 
@@ -110,7 +111,7 @@ export const useScoreCheck = (tournamentId: Uuid | null | undefined) => {
       checked: checkQuery.data !== undefined,
       checking: checkQuery.isFetching,
       recalculating: mutation.isPending,
-      error: (checkQuery.error as Error | null) ?? null,
+      error: checkQuery.error,
     }),
     [
       check,

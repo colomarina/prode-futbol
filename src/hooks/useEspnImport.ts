@@ -9,6 +9,7 @@ import { parseScoreboard, type EspnEvent } from '../utils/espnImport/parse'
 import { pickDays } from '../utils/espnImport/stage'
 import { chooseTarget, type ImportTarget } from '../utils/espnImport/target'
 import { buildPreview, toSyncPayload, type PreviewRow } from '../utils/espnImport/preview'
+import { toMutationError } from '../utils/toMutationError'
 import type { Json } from '../types/database'
 import type { Match, TeamSummary, Tournament, Uuid } from '../types/domain'
 
@@ -179,7 +180,7 @@ export const useEspnImport = (tournament: Pick<Tournament, 'id' | 'slug'> | null
         const data = await mutateAsync({ chosen, numbers })
         return { data, error: null }
       } catch (error) {
-        return { data: null, error: error as Error }
+        return { data: null, error: toMutationError(error) }
       }
     },
     [mutateAsync]
@@ -197,7 +198,7 @@ export const useEspnImport = (tournament: Pick<Tournament, 'id' | 'slug'> | null
       rows: preview.rows,
       teamOptions: preview.teamOptions,
       loading: previewQuery.isFetching,
-      error: (previewQuery.error as Error | null) ?? null,
+      error: previewQuery.error,
       confirm,
       saving: mutation.isPending,
     }),
