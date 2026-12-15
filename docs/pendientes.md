@@ -158,13 +158,17 @@ armen objetos completos.
 
 ## 6. Bancos de prueba
 
-Los pronósticos sueltos de `test-colo` se borraron el 14/12
-(`supabase/migrations/…_limpieza_pronosticos_test_colo.sql`). Lo que queda es a propósito:
+Los pronósticos sueltos de `test-colo` se borraron el 15/12
+(`supabase/migrations/20261215121645_limpieza_pronosticos_test_colo.sql`). Lo que queda es a
+propósito:
 
 - **`test-sandbox`** (activo): el torneo para probar escrituras. Su **fecha 7** es el banco del
   guardado de pronósticos: se mueven sus horarios al futuro, se prueba y se restauran (receta al
   principio de `docs/sandbox-partidos-futuros.sql`). Llega hasta la fecha 17. El alias de
   Gimnasia en `team_external_ids` (ESPN `9`) vale para todos los torneos.
+  "Verificar puntos" marca 6 diferencias en las fechas 6 y 7 (al 15/12): son pronósticos de
+  agosto de partidos sin terminar, guardados con `points = 0` donde la regla espera `null`. No
+  mueven ningún total; recalcular el sandbox las limpia.
 - **`test-vacio`** (`finished`, 2 partidos): el banco del modo consulta, para probar un torneo
   cerrado sin tocar uno real.
 
