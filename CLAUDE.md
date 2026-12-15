@@ -85,7 +85,10 @@ React 19 + Vite (SWC) + Supabase. Sin router, sin librería de estado, sin CSS f
 
 Son accesibles los torneos con `status === 'active'` y `'finished'` (más `upcoming` para admins si el flag de entorno está activo). Hay un guard con `useEffect` que limpia el torneo si alguien fuerza uno bloqueado vía localStorage.
 
-**Torneos de prueba** (`src/utils/tournamentAccess.ts`): los que tienen slug con prefijo `test-` solo son accesibles y visibles para admins. Se distinguen por slug y no por `status` a propósito — quedan en `active`, o sea escribibles, porque cualquier otro status los volvería `isReadOnly` e inservibles para probar. El filtro se aplica en `App.jsx` (acceso + lista del selector) y en `Sidebar` (contador de "Cambiar torneo"). No hay entorno de desarrollo separado: es el mecanismo para probar contra la base real sin tocar un torneo en curso.
+**Torneos de prueba** (`src/utils/tournamentAccess.ts`): los que tienen slug con prefijo `test-` solo son accesibles y visibles para admins. Se distinguen por slug y no por `status` a propósito — quedan en `active`, o sea escribibles, porque cualquier otro status los volvería `isReadOnly` e inservibles para probar. El filtro se aplica en `App.jsx` (acceso + lista del selector) y en `Sidebar` (contador de "Cambiar torneo"). No hay entorno de desarrollo separado: es el mecanismo para probar contra la base real sin tocar un torneo en curso. Los bancos que hay:
+
+- **`test-sandbox`** (activo, fechas 1 a 17): para probar escrituras. Su **fecha 7** es el banco del guardado de pronósticos: se mueven sus horarios al futuro, se prueba y se restauran (receta al principio de `docs/sandbox-partidos-futuros.sql`). "Verificar puntos" da 0 diferencias desde el 15/12.
+- **`test-vacio`** (`finished`, 2 partidos): el banco del modo consulta, para probar un torneo cerrado sin tocar uno real.
 
 **Modo consulta**: `TournamentContext` expone `isReadOnly` (`activeTournament.status !== 'active'`). Es la única definición de "torneo cerrado a escrituras" y la consumen `PredictionForm`, `MatchPrediction`, `WorldCupPredictions`, `Sidebar` (oculta administración), `NavHeader` (badge 🏁) y `Navigation` (entra por la tabla de posiciones en vez del formulario). Cualquier escritura nueva tiene que respetarlo — el gating por status no vive en ningún otro lado. En la base, las policies `predictions_*_torneo_activo` rechazan escribir pronósticos en un torneo no `active`; para el resto de las escrituras nuevas, verificarlo en RLS y no confiar en el guard de UI.
 
@@ -98,6 +101,15 @@ Existen tres ejes de variación por torneo:
 - **Tema visual**: `src/config/tournaments.config.js` mapea `slug` → paletas CSS (light/dark) que se inyectan como custom properties en `document.documentElement` y setean `data-tournament`. Las claves deben coincidir con `tournament.slug` en Supabase. Un slug nuevo en la DB sin entrada acá se renderiza con la paleta base de `src/index.css`.
 - **Fuente de ESPN**: `src/config/espn.config.ts` (`ESPN_SOURCES`) mapea `slug` → liga y temporada de ESPN. Un torneo sin entrada no muestra el botón de importar fechas: **al arrancar un torneo nuevo hay que sumarlo**.
 - **Reglas de negocio**: chequeos ad-hoc de slug, sobre todo `slug === 'mundial-2026'` (secciones mundialistas en `Navigation`, colores de grupo en `utils/groupBadgeStyles.ts`, criterios de desempate en `InfoPage/info.config.jsx`).
+
+**Al arrancar un torneo nuevo:**
+
+1. crearlo en `tournaments`;
+2. sumar su paleta en `config/tournaments.config.ts`;
+3. sumar su fuente en `ESPN_SOURCES`;
+4. en la primera importación, elegir los seis equipos que ESPN escribe distinto (ver "Importador de ESPN").
+
+**`/admin/mundial` no se puede abrir mientras el Mundial esté `finished`** (`AdminRoute` exige torneo no finalizado). La cubre `AdminWorldCupBonus.test.tsx`, y el 15/12 se recorrió en el navegador simulando el torneo activo. El Mundial 2026 quedó **sin resultados oficiales ni puntos de bonus**: las predicciones se bloquearon a mano el 17/06 y no se cargó nada más.
 
 `ThemeContext` (dark/light) y el tema del torneo están acoplados: al togglear el tema se re-aplica `applyTournamentTheme` leyendo el slug desde localStorage.
 
@@ -155,6 +167,14 @@ La app habla directo con Supabase con la clave pública: **cualquier guard del c
 - **Policy `RESTRICTIVE` de lectura**: los pronósticos ajenos se ven recién con el partido empezado. Una pantalla que necesite contar pronósticos ajenos de partidos futuros va por una RPC `SECURITY DEFINER`.
 - **El corte de la base es al inicio del partido y el de la UI 10 minutos antes, a propósito**: la UI usa el reloj del dispositivo, y ese margen evita perder filas en silencio cuando está atrasado.
 - **Un trigger o una función nueva que escriba `predictions.points` tiene que correr como `postgres`** (`SECURITY DEFINER`). Si no, el guard le pisa el valor.
+- **Para chequear admin en SQL, `is_admin()`**, que es un `EXISTS`. No `(select role from profiles where id = auth.uid()) <> 'admin'`: con un usuario sin perfil da `NULL` y **deja pasar**. Cinco RPCs de pagos lo hacían así; se borraron el 15/12.
+- **El `role` no se elige desde la API**: `trg_prevent_profile_role_change` corre en INSERT y UPDATE, y un perfil creado por la API nace `user` aunque pida `admin`.
+- **Contraseña mínima de 8**, en Supabase Auth y en el cliente (`MIN_PASSWORD_LENGTH`, `Login/authViews.ts`). Si se cambia, cambiar los dos.
+
+**Riesgos aceptados** (el Security Advisor los sigue marcando):
+
+- **Leaked password protection** está apagada: requiere el plan Pro de Supabase, y el proyecto está en Free.
+- **9 funciones `SECURITY DEFINER` ejecutables por usuarios logueados** (al 15/12). Es a propósito: las `admin_*` y `recalculate_world_cup_bonus` chequean `is_admin()` adentro, y `get_round_predictions_summary_by_tournament_v2` y `upsert_world_cup_prediction` necesitan saltear RLS.
 
 **Ordenamiento de tablas**: `src/utils/ranking.ts` (`compareByPoints`, `assignPositions`) es la única forma de ordenar un ranking. Lo usan `useLeaderboard` y las dos agregaciones de `usePersonalStats`. Si una pantalla nueva ordena por su cuenta, va a mostrar posiciones distintas ante empates.
 
@@ -171,6 +191,10 @@ Desde el 14/12 los cambios de la base van **versionados en `supabase/migrations/
 - **El historial empieza el 28/11** (las 5 primeras se bajaron con `migration fetch --remote`): lo anterior se aplicó desde el panel. `supabase/schema.sql` es la foto del esquema `public` al 15/12 (`npx supabase db dump --linked --schema public`); **no es una migración y no se aplica**. Al cambiar el esquema, regenerarla con el mismo comando, que **necesita Docker Desktop corriendo**: sin Docker falla y deja el archivo vacío.
 - **El dump no sirve tal cual para un rollback de permisos.** Supabase le da `EXECUTE` a `anon`, `authenticated` y `service_role` a toda función nueva (default privileges), y el dump no escribe los `REVOKE` de una función más cerrada que eso. Al recrear una así desde el dump, sumarle los `REVOKE` a mano (ver el rollback de `limpieza_vistas_rol_pagos`). Un rollback se ensaya ida y vuelta en una transacción abortada, comparando definición, dueño y permisos.
 - `docs/sql/` es el registro de antes, con explicaciones largas y rollback: no se le suman archivos.
+- **Lo que se aplicó antes y ya no está en `docs/` vive en el historial de git:**
+  - los registros de las fases 0 a 9 y el SQL de la fase 9 (`docs/plan-fase-9.md`: el trigger del `role` y las policies de torneo `active`), en el commit `4f3c8ff`;
+  - el SQL del admin nuevo del 27/11, en `docs/plan-admin.md`;
+  - el diseño, los planes y el SQL del importador de ESPN, en el commit `eaac091`.
 - `docs/supabase-schema.md` resume lo que el generador de tipos no muestra (CHECKs, scope por torneo, RLS, triggers); las columnas no se repiten ahí.
 - **No usar `supabase db push` ni `supabase start`**: no hay entorno local y la base es la de producción. Los comandos del CLI que tocan la base remota llevan `--remote`/`--linked`; sin eso apuntan a un stack local que no existe.
 
@@ -241,11 +265,26 @@ Las escalas de espaciado, radio, tipografía y capas viven en `src/styles/tokens
 - **Cuidado con `outline: none`.** El `button:focus-visible` global de `index.css` cubre a los `<button>` por especificidad, pero los inputs solo tienen `input:focus { border-color: var(--color-primary) }`, que no hace nada si el borde ya es de ese color. Fue el caso de `ScoreInput`. Un anillo con `box-shadow` por fuera del borde no depende del color que tenga el borde.
 - Las pantallas de escritura (`PredictionForm`, `MatchManager`, `WorldCupPredictions`) son `<form onSubmit>` con `preventDefault`, así que se guardan con Enter. **`Common/Button` tiene `type="button"` por defecto** justamente para que un botón adentro de un form no lo envíe sin querer: el que envía lo declara.
 
+## Verificar en el navegador
+
+- **Simular un estado sin tocar la base:** interceptar la respuesta con `page.route`.
+  - Así se probó `/admin/mundial`: se cambió el `status` en la respuesta de `tournaments` y toda escritura (lo que no sea `GET`) se respondió con un éxito falso.
+  - Para ESPN se sirvió un scoreboard histórico con el reloj de la página fijo (`page.clock.setFixedTime`).
+  - En `playwright-cli run-code` no hay `require`: para leer archivos, servirlos con un `http.server` local y pedirlos con `fetch`.
+- **La sesión:** `playwright-cli open --persistent --headed` y login a mano una vez; el perfil la guarda. La salida de `playwright-cli` (`.playwright-cli/`) está en `.gitignore`.
+- **Comparar un cambio visual antes y después:**
+  1. `git worktree add <tmp> <commit-anterior>`, con una junction a `node_modules` (`New-Item -ItemType Junction`) y el `.env` copiado.
+  2. Un segundo `vite --port 5199` sobre el worktree, **con su propio `cacheDir`**. Sin eso, la junction comparte `node_modules/.vite` y el segundo server le cambia la copia de React al primero (`Cannot read properties of null (reading 'useRef')`). Si ya pasó: matar los dos servers, borrar `node_modules/.vite` y levantar de nuevo.
+  3. Medir con `getComputedStyle` nodos identificados por contenido, no por posición, incluido el `margin`, y diffear.
+  4. Si un diff parece implausible, arreglar el medidor antes de creerle. Si da 0, verificar que las dos versiones estaban en la misma ruta y con los mismos datos.
+- **Un estado de carga** se mide reteniéndolo: `page.route` y resolver a mano.
+- **El tema** no se cambia con `setAttribute('data-theme')`, porque el tema del torneo escribe la paleta inline en el root: va por `localStorage.setItem('theme', ...)` antes de cargar.
+
 ## Puntos a tener en cuenta
 
 - **Ya no hay god components.** La fase 6 los partió: `RoundManager/index.tsx` pasó de ~1.270 líneas a **165** (y a **66** al sacar los estados de fecha) y `MatchPrediction/index.tsx` a **218**. Sacando `types/database.ts` (generado, 1.631) los archivos más grandes son `AdminWorldCupBonus` (365), `Common/SelectDropdown` (361), `config/tournaments.config.ts` (355) y `WorldCupPredictions` (327) — ninguno es un god component. `MatchManager/MatchResult`, que era el de lógica más densa, bajó a 264 al pasar la regla del clasificado a `qualifier.ts`. El conteo de líneas dejó de ser un buen proxy: `SelectDropdown` creció en la fase 8 y fue para mejor (teclado completo y el porqué escrito al lado).
 - `MatchManager/MatchResult` usa la misma regla del clasificado por penales que "Mis pronósticos" (`MatchPrediction/qualifier.ts`) y el mismo `Common/QualifierPicker`: el selector aparece solo con empate. El texto de ayuda cambia con la prop `hint`.
 - **Un error de carga no se muestra como estado vacío.** "Mis pronósticos" (`getFormPlaceholder`) y "Ver pronósticos" (`useAllPredictions`, que devuelve `error` y `retry`) muestran `Common/ErrorMessage` con reintentar. En "Mis pronósticos" además es una protección de datos: si los pronósticos no cargaron, el formulario **no se dibuja**, porque vacío invitaba a completarlo de nuevo y guardar pisaba lo que había.
-- Los paneles de finanzas y pagos (`AdminFinance/`, `AdminPayments/` y sus hooks) se **borraron**: estaban terminados pero no cableados a ninguna vista. Están en el historial de git si algún día se retoma la feature; antes hay que arreglar el esquema, porque `round_payments` y `payments` no tienen `tournament_id` (las tablas siguen en la base con sus datos, a propósito).
+- Los paneles de finanzas y pagos (`AdminFinance/`, `AdminPayments/` y sus hooks) se **borraron**: estaban terminados pero no cableados a ninguna vista. Están en el historial de git si algún día se retoma la feature; antes hay que arreglar el esquema, porque `round_payments` y `payments` no tienen `tournament_id`. Las tablas (`payments`, `payment_allocations`, `round_payments`, `round_finances`) siguen en la base con sus datos reales, a propósito; sus RPCs se borraron el 15/12 y las definiciones están en el rollback de `limpieza_vistas_rol_pagos`.
 - `no-console` es warning; el código existente usa `// eslint-disable-next-line no-console` para los `console.error` de catch.
 - Queda un número de fecha hardcodeado: `WORLD_CUP_STANDALONE_ROUNDS = {4, 5}` en `utils/leaderboardRounds.ts`, solo para el Mundial. El fallback `[17, 18, 19, 20]` de `useLeaderboard` se borró al prender `strict`, junto con las otras ramas sin torneo: `fetchLeaderboardData` exige el torneo y ya no lee la vista `general_leaderboard`, que sigue en la base sin que la use nadie.
