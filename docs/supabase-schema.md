@@ -1,92 +1,58 @@
 # Esquema de Supabase
 
-Snapshot del esquema tomado el 2026-08-07 desde el panel de Supabase. **No es una migración** —
-el repo no tiene SQL versionado, este archivo es solo referencia. Si cambiás la base, actualizalo a mano.
+Lo que el generador de tipos **no** muestra: CHECKs, scope por torneo, RLS, triggers y cómo se
+calculan los puntos. Las columnas y sus tipos están en `src/types/database.ts` (`pnpm types:db`)
+y el DDL completo en `supabase/schema.sql`: no se repiten acá.
 
-Lo que **no** está capturado acá: el cuerpo de las funciones/RPCs. RLS y triggers están en
-"Políticas RLS y triggers", tomados de `pg_policies` / `pg_trigger` el 2026-12-14.
+Los cambios a la base van versionados en `supabase/migrations/` (ver `CLAUDE.md`,
+"Migraciones"). Si una migración cambia algo de lo que sigue, actualizar este archivo en el mismo
+PR.
 
-## Enums implícitos (CHECK constraints)
+## Estados (`text` + CHECK)
 
-Los estados se modelan con `text` + CHECK, no con tipos enum. Valores válidos:
+Los estados no son enums de Postgres, así que el esquema generado los da como `string | null`.
+Valores válidos (verificado contra `supabase/schema.sql` el 15/12):
 
 | Tabla.columna | Valores | Default |
 |---|---|---|
 | `tournaments.status` | `upcoming`, `active`, `finished` | `upcoming` |
 | `tournaments.type` | `league`, `world_cup`, `cup` | `league` |
-| `rounds.status` | `pending`, `open`, `locked`, `finished` | `closed` ⚠️ |
+| `rounds.status` | `pending`, `open`, `locked`, `finished` | `pending` |
 | `matches.playoff_stage` | `32avos`, `16avos`, `octavos`, `cuartos`, `semifinal`, `final` (o NULL) | NULL |
 | `profiles.role` | `admin`, `user` | `user` |
-| `world_cup_predictions.argentina_stage` | `fase_de_grupos`, `dieciseisavos`, `octavos`, `cuartos`, `semifinal`, `tercer_puesto`, `subcampeon`, `campeon` | NULL |
+| `world_cup_*.argentina_stage` | `fase_de_grupos`, `dieciseisavos`, `octavos`, `cuartos`, `semifinal`, `tercer_puesto`, `subcampeon`, `campeon` (o NULL) | NULL |
 
-⚠️ **Bug latente**: el default de `rounds.status` es `'closed'`, que **no está en su propio CHECK**
-(`pending`/`open`/`locked`/`finished`). Cualquier INSERT en `rounds` que no especifique `status`
-explícitamente va a fallar. Los INSERT actuales pasan el status, por eso no salta.
+Otros CHECKs: los goles de `predictions` son `>= 0` y `world_cup_bonus_scores.total_points` va de
+0 a 50, igual que `WORLD_CUP_BONUS_MAX_POINTS` en `src/constants/worldCupBonus.ts`.
 
-Ojo también con la asimetría: `rounds` usa `locked` y `matches` usa `closed` para el estado equivalente.
+`rounds.status` ya no lo lee ni lo escribe nadie (ver `CLAUDE.md`, `leaderboardRounds`): la
+columna sigue por su CHECK.
 
-## Tablas
+## Scope por torneo
 
-### Núcleo del prode
+Lo que no se ve en los tipos y decide cómo se consulta:
 
-- **`tournaments`** — `id`, `slug` (unique), `name`, `season`, `type`, `status`. Es la raíz del scope
-  multi-torneo. El `slug` es la clave que matchea con `src/config/tournaments.config.js`.
-- **`teams`** — `id`, `name` (unique), `slug` (unique), `logo_url`. Global, **sin `tournament_id`**:
-  los equipos se comparten entre torneos.
-- **`rounds`** — `round_number`, `status`, `opens_at`, `closes_at`, `name`, `tournament_id`.
-  `name` es opcional; si está vacío la UI cae a `Fecha N` (`src/utils/roundLabels.js`).
-- **`matches`** — `match_date`, `home_score`, `away_score`, `is_finished`, `round_number`,
-  `match_number`, `is_playoff`, `playoff_stage`, `qualifier_team_id`, `group_label`, `tournament_id`,
-  `external_id`. FKs a `teams` para local, visitante y clasificado por penales.
-  `external_id` (agregada el 27/11) es el id del partido en ESPN, nullable. Tiene un unique
-  parcial con `tournament_id` (`matches_tournament_external_id_key`).
-- **`team_external_ids`** (agregada el 27/11): `source`, `external_id`, `team_id` (FK a `teams`)
-  y `external_name`. La clave es `(source, external_id)`. Es el alias de un equipo en una fuente
-  externa (`espn`), compartido entre torneos. La leen solo los admins y la escribe solo
-  `admin_sync_round`.
-- **`predictions`** — `user_id` + `match_id`, `home_prediction`, `away_prediction` (ambos `>= 0`),
-  `points`, `qualifier_prediction_id`. El upsert del cliente usa `onConflict: 'user_id,match_id'`,
-  o sea que existe un unique sobre ese par (no aparece en el DDL de arriba pero está).
-  **No tiene `tournament_id`**: el scope llega por join con `matches`.
-- **`round_scores`** — `user_id`, `round_number`, `total_points`, `tournament_id` (NOT NULL).
-  Lo escribe el servidor; el cliente solo lee. Es la fuente de la tabla de posiciones.
+- **`teams` y `team_external_ids` son globales**, sin `tournament_id`: se comparten entre
+  torneos. El alias de ESPN se busca por `(source, external_id)`.
+- **`predictions` no tiene `tournament_id`**: el scope llega por join con `matches`
+  (`matches!inner` + `matches.tournament_id`). Es único por `(user_id, match_id)`, que es el
+  `onConflict` del upsert.
+- **`round_scores`** es único por `(user_id, tournament_id, round_number)`. Los `round_number`
+  se repiten entre torneos, así que una consulta sin `tournament_id` mezcla datos sin dar error.
+- **`matches.external_id`** (el id de ESPN) es único por torneo
+  (`matches_tournament_external_id_key`, parcial).
+- **El cierre del bonus del Mundial** depende solo de `world_cup_bonus_config` (`lock_at`,
+  `is_locked`), no de las fechas de los partidos.
+- **Pagos** (`payments`, `payment_allocations`, `round_payments`, `round_finances`): sin UI, con
+  datos reales. `payments` y `round_payments` no tienen `tournament_id`, y la PK de
+  `round_finances` es solo `round_number`: retomar la feature exige arreglar eso primero.
 
-### Bonus del Mundial
+## Vistas
 
-- **`world_cup_bonus_config`** — PK `tournament_id`. `enabled`, `lock_at`, `is_locked`,
-  `locked_at`, `locked_by`. **El cierre de las predicciones mundialistas depende solo de estas
-  columnas**, no de fechas de partido.
-- **`world_cup_teams`** — qué selecciones participan de cada mundial.
-- **`world_cup_predictions`** — las 14 respuestas bonus por usuario y torneo.
-- **`world_cup_official_results`** — PK `tournament_id`. Las respuestas correctas + `published_at`.
-- **`world_cup_bonus_scores`** — PK (`tournament_id`, `user_id`). `breakdown` jsonb y `total_points`
-  con CHECK `0..50`, que coincide con `WORLD_CUP_BONUS_MAX_POINTS` en `src/constants/worldCupBonus.js`.
+`general_leaderboard` es la única que queda y no la usa nadie desde el 15/12. Las demás se
+borraron el 14/12 (`supabase/migrations/20261214202115_limpieza_esquema.sql`).
 
-### Pagos y finanzas (sin UI cableada)
-
-Estas tablas tienen hooks y componentes (`AdminPayments/`, `AdminFinance/`) pero **no están
-conectados a ninguna vista**.
-
-- **`payments`** — pago global de un usuario. **Sin `tournament_id`.**
-- **`payment_allocations`** — imputa un pago a una `round_number`. Sí tiene `tournament_id`.
-- **`round_payments`** — PK (`round_number`, `user_id`), `has_paid`. **Sin `tournament_id`** —
-  por eso existen las RPC `*_by_tournament` como variante nueva y las viejas como fallback.
-- **`round_finances`** — PK `round_number` (⚠️ **no** incluye `tournament_id` en la PK, así que
-  dos torneos no pueden tener finanzas para la misma `round_number`), `entry_fee_amount` (default 2000),
-  `prize_amount`.
-
-### Auth
-
-- **`profiles`** — PK = `auth.users.id`. `username` (unique), `full_name`, `avatar_url`, `role`.
-  `role = 'admin'` es lo que habilita la sección de administración (`isAdmin()` en `AuthContext`).
-
-## Vistas y RPCs
-
-`general_leaderboard` es la única vista, y desde el 15/12 no la usa nadie: `useLeaderboard` la leía solo sin torneo activo, y esa rama se borró. Las otras tres y `matches.status` se borraron el 14/12 (`supabase/migrations/20261214202115_limpieza_esquema.sql`); el estado de un partido es `is_finished` más `match_date`.
-
-Las RPCs están inventariadas en `CLAUDE.md`. Varias existen en pares
-`nombre` / `nombre_by_tournament` (la segunda, con scope de torneo). El cliente usa solo las
-variantes con scope y **nunca cae a la legacy**.
+Las RPCs que usa el cliente están en `CLAUDE.md`, "Capa de datos".
 
 ## Políticas RLS y triggers
 
@@ -139,8 +105,5 @@ Lo hace el trigger `update_points_on_match_result` (`AFTER UPDATE ON matches`, f
   `_recalculate_scores`) no tienen permiso de ejecución para los clientes.
 - El trigger **no** borra puntos si a un partido se le saca el resultado; el recálculo sí (sin
   resultado, `points` queda en `NULL`).
-- Se borraron `recalculate_round`, `recalculate_round_scores`, `reset_round` y
-  `update_predictions_on_match_finished`: no filtraban por torneo y usaban una clave única que ya
-  no existe.
 
 SQL completo en `docs/sql/2026-12-07_puntos_verificacion_y_carrera.sql`.

@@ -33,7 +33,7 @@ Nada de esta lista bloquea nada. Cada punto dice qué es y si conviene hacerlo.
 | 2 | [Importador de ESPN: limitaciones conocidas](#2-importador-de-espn-limitaciones-conocidas) | limitación | nulo: validado en producción |
 | 3 | [Esquema: lo que queda](#3-esquema-lo-que-queda) | SQL | nulo: prolijidad |
 | 4 | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas) | producto | nulo: queda solo `/admin/mundial` |
-| 5 | [TypeScript: hooks sin scope](#5-typescript-hooks-sin-scope) | código | bajo: ver la rama sin torneo |
+| 5 | [TypeScript: hooks sin scope](#5-typescript-hooks-sin-scope) | código | ninguno: resuelto |
 | 6 | [Bancos de prueba](#6-bancos-de-prueba) | referencia | nulo |
 
 ---
@@ -108,10 +108,11 @@ Queda:
   `round_finances` y sus funciones) **se deja a propósito**: tiene datos reales (97 pagos, 142
   registros por fecha y 10 finanzas al 14/12) y ninguna pantalla la usa. Si algún día se retoma
   la feature, ojo: `round_payments` no tiene `tournament_id`.
-- **La vista `general_leaderboard` ya no la usa nadie** (15/12): `useLeaderboard` la leía solo
-  sin torneo activo, y esa rama se borró al prender `strict`. Se puede borrar con una migración.
-- **Reducir `docs/supabase-schema.md`** a lo que el generador no cubre. RLS y triggers ya
-  están volcados (14/12); lo que sobra son las tablas, que repite `types/database.ts`.
+- **La vista `general_leaderboard` y la RPC `get_personal_stats` ya no las usa nadie** (15/12):
+  las dos se leían solo sin torneo activo, y esas ramas se borraron. Se pueden borrar con una
+  migración (es la base de producción: confirmar antes).
+
+`docs/supabase-schema.md` se redujo el 15/12 a lo que el generador de tipos no muestra.
 
 ## 4. Decisiones de producto chicas
 
@@ -156,13 +157,14 @@ tipos que mentían: `normalizeStats` prometía recibir los grupos completos cuan
 completar los que la RPC devuelve a medias (ahora recibe `PartialStats`), y
 `countByProgressLevel` pedía la fila entera del progreso para leer un campo.
 
-Queda:
+**Los hooks exigen el torneo desde el 15/12**: `useMatches`, `usePredictions` y
+`usePersonalStats` filtraban por torneo solo si había uno, así que sin torneo consultaban sin
+scope. Ahora el torneo va en `enabled`, igual que en `useLeaderboard`. `usePersonalStats` sin
+torneo llamaba a la RPC `get_personal_stats`, que no filtra: esa rama se borró junto con
+`normalizeStats`, que existía solo para completar lo que devolvía. En el mismo PR, los `catch` de
+`useEspnImport` y `useScoreCheck` pasan por `toMutationError` en vez de `error as Error`.
 
-- **Tres hooks filtran por torneo solo si hay torneo**: `useMatches`, `usePredictions` y
-  `usePersonalStats` hacen `if (tournamentId) query = query.eq(...)`, así que sin torneo
-  consultan sin scope, que es lo que `CLAUDE.md` prohíbe. Desde la UI no se llega (siempre hay
-  torneo activo). Es el mismo arreglo que se le hizo a `useLeaderboard`: exigir el torneo en
-  `enabled` y borrar la rama.
+No queda nada abierto en este punto.
 
 ## 6. Bancos de prueba
 

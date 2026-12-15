@@ -134,9 +134,9 @@ Los `value` de `TournamentContext` y `ThemeContext` van con `useMemo` y sus func
 
 Tablas/vistas: `tournaments`, `rounds`, `matches`, `teams`, `team_external_ids`, `predictions`, `profiles`, `round_scores`, `world_cup_*` (`teams`, `predictions`, `bonus_config`, `bonus_scores`, `official_results`).
 
-RPCs que usa el cliente: `get_personal_stats`, `get_tournament_leaderboard_with_bonus`, `get_round_predictions_summary_by_tournament_v2` (la única variante que queda: la sin scope nunca existió y la `_by_tournament` sin `_v2` se borró el 14/12), `upsert_world_cup_prediction`, `admin_set_world_cup_lock`, `admin_lock_world_cup_predictions`, `recalculate_world_cup_bonus`, `admin_sync_round`, `admin_verify_scores`, `admin_recalculate_scores`.
+RPCs que usa el cliente: `get_tournament_leaderboard_with_bonus`, `get_round_predictions_summary_by_tournament_v2` (la única variante que queda: la sin scope nunca existió y la `_by_tournament` sin `_v2` se borró el 14/12), `upsert_world_cup_prediction`, `admin_set_world_cup_lock`, `admin_lock_world_cup_predictions`, `recalculate_world_cup_bonus`, `admin_sync_round`, `admin_verify_scores`, `admin_recalculate_scores`.
 
-En Supabase existen además las RPCs de pagos y finanzas (`get_round_payments_status`, `register_payment`, `remove_round_allocation`, `upsert_round_finance`, `get_all_round_financial_summaries`, con sus variantes `_by_tournament`), pero **ya no las llama nadie**: los paneles que las usaban se borraron por no estar cableados.
+En Supabase existen además las RPCs de pagos y finanzas (`get_round_payments_status`, `register_payment`, `remove_round_allocation`, `upsert_round_finance`, `get_all_round_financial_summaries`, con sus variantes `_by_tournament`), pero **ya no las llama nadie**: los paneles que las usaban se borraron por no estar cableados. Tampoco `get_personal_stats`, que no filtra por torneo: `usePersonalStats` la llamaba sin torneo activo, y esa rama se borró el 15/12.
 
 **Nunca consultar sin scope de torneo.** Los `round_number` se repiten entre torneos, así que una query a `round_scores` sin `tournament_id` no devuelve un error: devuelve datos de otros torneos mezclados. Existía un patrón de fallback que ante un error en la query scopeada reintentaba sin el filtro — se eliminó, porque degradaba en silencio a datos incorrectos. Si la consulta con scope falla, propagar el error.
 
@@ -168,7 +168,7 @@ Desde el 14/12 los cambios de la base van **versionados en `supabase/migrations/
 - **Antes de commitear, `npx supabase migration list --remote`** tiene que mostrar las mismas versiones local y remota.
 - **El historial empieza el 28/11** (las 5 primeras se bajaron con `migration fetch --remote`): lo anterior se aplicó desde el panel. `supabase/schema.sql` es la foto del esquema `public` al 14/12 (`npx supabase db dump --linked --schema public`); **no es una migración y no se aplica**. Al cambiar el esquema, regenerarla con el mismo comando.
 - `docs/sql/` es el registro de antes, con explicaciones largas y rollback: no se le suman archivos.
-- `docs/supabase-schema.md` resume lo que el generador de tipos no muestra (CHECKs, RLS, triggers).
+- `docs/supabase-schema.md` resume lo que el generador de tipos no muestra (CHECKs, scope por torneo, RLS, triggers); las columnas no se repiten ahí.
 - **No usar `supabase db push` ni `supabase start`**: no hay entorno local y la base es la de producción. Los comandos del CLI que tocan la base remota llevan `--remote`/`--linked`; sin eso apuntan a un stack local que no existe.
 
 ### Reglas de dominio en el cliente
