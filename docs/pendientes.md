@@ -1,7 +1,7 @@
 # Pendientes
 
 Lo único que queda abierto del proyecto, en un solo lugar. Para **arrancar una conversación
-nueva sin contexto previo**. Verificado contra el código y la base el **2026-12-14**.
+nueva sin contexto previo**. Verificado contra el código y la base el **2026-12-15**.
 
 **El refactor (fases 0 a 9) está terminado y en `main`** (fases 5 a 8 con el PR #9). Los
 registros de cada fase se borraron: están en el historial de git. El último commit que los
@@ -29,9 +29,9 @@ Nada de esta lista bloquea nada. Cada punto dice qué es y si conviene hacerlo.
 
 | # | Qué | Tipo | Riesgo si no se hace |
 | --- | --- | --- | --- |
-| 1 | [Seguridad: lo que queda](#1-seguridad-lo-que-queda) | config | bajo: solo opcionales |
+| 1 | [Seguridad: lo que queda](#1-seguridad-lo-que-queda) | config | bajo: queda solo una opción del plan Pro |
 | 2 | [Importador de ESPN: limitaciones conocidas](#2-importador-de-espn-limitaciones-conocidas) | limitación | nulo: validado en producción |
-| 3 | [Esquema: lo que queda](#3-esquema-lo-que-queda) | SQL | nulo: prolijidad |
+| 3 | [Esquema: lo que queda](#3-esquema-lo-que-queda) | SQL | nulo: quedan solo las tablas de pagos, a propósito |
 | 4 | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas) | producto | nulo: queda solo `/admin/mundial` |
 | 5 | [TypeScript: hooks sin scope](#5-typescript-hooks-sin-scope) | código | ninguno: resuelto |
 | 6 | [Bancos de prueba](#6-bancos-de-prueba) | referencia | nulo |
@@ -62,14 +62,18 @@ Queda:
 
 - **Leaked password protection**: requiere el plan Pro de Supabase (el proyecto está en Free). El
   Security Advisor lo va a seguir marcando.
-- **Opcional**: `trg_prevent_profile_role_change` cubre UPDATE y no INSERT, y `profiles` tiene
-  policy de INSERT del dueño. No es explotable hoy, porque el perfil se crea en el alta y un
-  segundo INSERT choca por PK. Pasarlo a `before insert or update` lo cierra del todo.
-- El Advisor sigue marcando 14 funciones `SECURITY DEFINER` ejecutables por usuarios logueados
-  (al 14/12). Es esperado: las `admin_*` y las de pagos chequean el rol adentro, y
+- El Advisor marca 9 funciones `SECURITY DEFINER` ejecutables por usuarios logueados (al 15/12).
+  Es esperado: las `admin_*` y `recalculate_world_cup_bonus` chequean `is_admin()` adentro, y
   `get_round_predictions_summary_by_tournament_v2` y `upsert_world_cup_prediction` tienen que
-  ser `SECURITY DEFINER` (ver `CLAUDE.md`, "Seguridad en la base"). Si algún día se borran las de
-  pagos, la lista baja a 9.
+  ser `SECURITY DEFINER` (ver `CLAUDE.md`, "Seguridad en la base").
+
+**Cerrado el 15/12** (`supabase/migrations/20261215155716_limpieza_vistas_rol_pagos.sql`, ensayado en transacciones abortadas):
+
+- `trg_prevent_profile_role_change` cubre también INSERT: un perfil creado por la API nace
+  `user` aunque pida `admin`. Antes, un usuario sin perfil podía crearse uno como admin.
+- Se borraron las RPCs de pagos. Cinco chequeaban el rol con
+  `(select role from profiles where id = auth.uid()) <> 'admin'`, que con un usuario sin perfil
+  da `NULL` y **deja pasar**. Para un chequeo nuevo, usar `is_admin()`, que es `EXISTS`.
 
 ## 2. Importador de ESPN: limitaciones conocidas
 
@@ -104,13 +108,13 @@ función, `debug_match_update` y las dos `get_round_predictions_summary` sin sco
 
 Queda:
 
-- **La superficie de pagos** (`payments`, `payment_allocations`, `round_payments`,
-  `round_finances` y sus funciones) **se deja a propósito**: tiene datos reales (97 pagos, 142
-  registros por fecha y 10 finanzas al 14/12) y ninguna pantalla la usa. Si algún día se retoma
-  la feature, ojo: `round_payments` no tiene `tournament_id`.
-- **La vista `general_leaderboard` y la RPC `get_personal_stats` ya no las usa nadie** (15/12):
-  las dos se leían solo sin torneo activo, y esas ramas se borraron. Se pueden borrar con una
-  migración (es la base de producción: confirmar antes).
+- **Las tablas de pagos** (`payments`, `payment_allocations`, `round_payments`,
+  `round_finances`) **se dejan a propósito**: tienen datos reales (97 pagos, 142 registros por
+  fecha y 10 finanzas) y ninguna pantalla las usa. Sus RPCs se borraron el 15/12 (`supabase/migrations/20261215155716_limpieza_vistas_rol_pagos.sql`), y su
+  rollback tiene las definiciones si se retoma la feature. Ojo: `round_payments` no tiene
+  `tournament_id`.
+
+La vista `general_leaderboard` y la RPC `get_personal_stats` se borraron en la misma migración.
 
 `docs/supabase-schema.md` se redujo el 15/12 a lo que el generador de tipos no muestra.
 
