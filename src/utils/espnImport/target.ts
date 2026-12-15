@@ -12,11 +12,16 @@ export interface ImportTarget {
 
 const label = (event: EspnEvent) => `${event.home.name} vs ${event.away.name}`
 
-function getTargetRound(matchesMeta: MatchMeta[]): number {
-  if (matchesMeta.length === 0) return 1
+/**
+ * La última fecha cargada y cuántos de sus partidos no tienen resultado. Que la
+ * última no haya terminado no alcanza para quedarse en ella: un partido postergado
+ * la deja así por semanas. `chooseTarget` decide con lo que trae ESPN.
+ */
+function getTargetRound(matchesMeta: MatchMeta[]): { last: number; pending: number } {
+  if (matchesMeta.length === 0) return { last: 0, pending: 0 }
   const last = Math.max(...matchesMeta.map(m => m.round_number))
-  const pending = matchesMeta.some(m => m.round_number === last && !m.is_finished)
-  return pending ? last : last + 1
+  const pending = matchesMeta.filter(m => m.round_number === last && !m.is_finished).length
+  return { last, pending }
 }
 
 function pickRegular(
@@ -39,18 +44,54 @@ function pickRegular(
   return picked
 }
 
-export function chooseTarget({
-  events,
-  season,
-  matchesMeta,
-  teamCount,
-}: {
+interface TargetInput {
   events: EspnEvent[]
   season: string
   matchesMeta: MatchMeta[]
   teamCount: number
-}): ImportTarget | null {
-  const roundNumber = getTargetRound(matchesMeta)
+  /** La fecha que eligió el admin en la vista previa, en vez de la deducida. */
+  roundNumber?: number
+}
+
+/**
+ * Elige qué fecha importar y con qué partidos.
+ *
+ * Si la última fecha tiene partidos sin resultado, primero se busca lo que le
+ * falta. Si ESPN no trae nada nuevo para ella (lo que le queda es un partido
+ * postergado, ya cargado o sin fecha en ESPN), se pasa a la siguiente con un
+ * aviso. Antes se quedaba en la pendiente, y con un postergado eso trababa la
+ * búsqueda por semanas; el Apertura 2026 habría quedado 7 fechas así.
+ *
+ * ESPN no trae el número de fecha, así que en dos casos la deducción se corre
+ * y solo el admin lo puede ver: una fecha postergada entera (la 9 del Apertura
+ * 2026 se jugó en mayo, después de la 16) y una fecha a la que le falta un
+ * partido que ESPN no trae, que se completa con uno de la siguiente. Para eso
+ * está `roundNumber`: arma la fecha que el admin elige.
+ */
+export function chooseTarget(input: TargetInput): ImportTarget | null {
+  if (input.roundNumber != null) return buildTarget(input, input.roundNumber)
+  const { last, pending } = getTargetRound(input.matchesMeta)
+  if (pending === 0) return buildTarget(input, last + 1)
+
+  const current = buildTarget(input, last)
+  const loaded = new Set(
+    input.matchesMeta.filter(m => m.round_number === last).map(m => m.external_id)
+  )
+  if (current?.events.some(e => !loaded.has(e.id))) return current
+
+  const next = buildTarget(input, last + 1)
+  if (!next || next.events.length === 0) return current
+  const partidos = pending === 1 ? '1 partido' : `${pending} partidos`
+  next.warnings.unshift(
+    `La fecha ${last} tiene ${partidos} sin resultado y ESPN no trae nada que le falte: se busca la fecha ${last + 1}`
+  )
+  return next
+}
+
+function buildTarget(
+  { events, season, matchesMeta, teamCount }: TargetInput,
+  roundNumber: number
+): ImportTarget | null {
   const inTarget = matchesMeta.filter(m => m.round_number === roundNumber)
   const inTargetIds = new Set(inTarget.map(m => m.external_id).filter(Boolean))
   const usedTeams = new Set(

@@ -84,17 +84,10 @@ Clausura (fecha 20, el 08/12), y funcionó bien de punta a punta: la final confi
 Al arrancar el torneo nuevo, sumarlo a `ESPN_SOURCES` (`config/espn.config.ts`): sin entrada no
 aparece el botón.
 
-Lo que sigue son límites aceptados del diseño, no tareas. Se miran solo si alguno molesta:
-
-- **Fase regular**: en producción se usó solo en playoffs. La deducción del número de fecha
-  (hasta 10 días, equipos que todavía no juegan esa fecha) está cubierta por tests con fixtures;
-  la vista previa muestra todo antes de guardar, así que un error se ve antes de confirmar.
-- **Un partido postergado traba la búsqueda** (`target.ts`): el botón sigue buscando esa fecha,
-  con el aviso "tiene partidos sin resultado", y no pasa a la siguiente. Se resuelve a mano.
-- **"Cerrado" no dice por qué** (`PreviewRow`): muestra el horario de ESPN y no el de la base.
-  Mejor sería "Cerrado (cargado hoy 14:51)".
-- **El selector de equipo ofrece solo los equipos que ya juegan en el torneo**
-  (`useEspnImport`): un equipo que se suma a mitad de torneo no se puede elegir.
+**Los límites que quedaban se cerraron el 15/12**: la fase regular se validó contra las 27
+fechas regulares de 2026, un partido postergado ya no traba la búsqueda, la vista previa deja
+elegir el número de fecha, "Cerrado" muestra el horario de la base y el selector ofrece todos
+los equipos. El detalle está en `CLAUDE.md`, "Importador de ESPN".
 
 ## 3. Esquema: lo que queda
 

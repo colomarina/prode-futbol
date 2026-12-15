@@ -4,6 +4,7 @@ import { useEspnImport } from '../../../hooks/useEspnImport'
 import { useTeams } from '../../../hooks/useTeams'
 import { toSyncPayload, type PreviewRow as Row } from '../../../utils/espnImport/preview'
 import Button from '../../Common/Button'
+import SelectDropdown from '../../Common/SelectDropdown'
 import Toast, { type ToastType } from '../../Common/Toast'
 import type { Uuid } from '../../../types/domain'
 import PreviewRow from './PreviewRow'
@@ -11,8 +12,18 @@ import styles from './EspnImport.module.css'
 
 export default function EspnImport() {
   const { activeTournament, isReadOnly } = useTournament()
-  const { available, search, target, rows, teamOptions, loading, error, confirm, saving } =
-    useEspnImport(activeTournament)
+  const {
+    available,
+    search,
+    target,
+    rows,
+    teamOptions,
+    lastRound,
+    loading,
+    error,
+    confirm,
+    saving,
+  } = useEspnImport(activeTournament)
   const { teams } = useTeams()
   const [searched, setSearched] = useState(false)
   const [chosen, setChosen] = useState<Record<string, Uuid>>({})
@@ -50,12 +61,19 @@ export default function EspnImport() {
     />
   )
 
-  const handleSearch = () => {
+  const handleSearch = (roundNumber?: number) => {
     setSearched(true)
     setChosen({})
     setNumbers({})
-    search()
+    search(roundNumber)
   }
+
+  // ESPN no trae el número de fecha: una fecha postergada entera corre la
+  // deducción, y solo el admin lo puede ver. Se ofrece hasta una después de la
+  // última cargada.
+  const roundOptions = target
+    ? Array.from({ length: Math.max(lastRound, target.roundNumber) + 1 }, (_, i) => ({ id: i + 1 }))
+    : []
 
   const handleConfirm = async () => {
     const { data, error: saveError } = await confirm(chosen, numbers)
@@ -78,7 +96,7 @@ export default function EspnImport() {
 
   return (
     <section className={styles.section} aria-label="Importar de ESPN">
-      <Button onClick={handleSearch} disabled={loading || saving} fullWidth>
+      <Button onClick={() => handleSearch()} disabled={loading || saving} fullWidth>
         {loading ? 'Buscando en ESPN...' : 'Buscar próxima fecha'}
       </Button>
 
@@ -102,6 +120,23 @@ export default function EspnImport() {
               ? target.roundName
               : `${target.roundName} (fecha ${target.roundNumber})`}
           </h3>
+
+          {target.phase.kind === 'regular' && (
+            <div className={styles.roundPicker}>
+              <SelectDropdown<{ id: number }, number>
+                label="Número de fecha"
+                items={roundOptions}
+                selectedId={target.roundNumber}
+                onSelect={value => value !== target.roundNumber && handleSearch(value)}
+                disabled={loading || saving}
+                renderButton={option => <span>Fecha {option.id}</span>}
+                renderOption={option => <span>Fecha {option.id}</span>}
+              />
+              <p className={styles.hint}>
+                ESPN no trae el número: si estos partidos son de otra fecha, elegí cuál.
+              </p>
+            </div>
+          )}
 
           {target.warnings.length > 0 && (
             <ul className={styles.warnings}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { queryKeys } from '../lib/queryKeys'
@@ -24,9 +24,11 @@ interface Preview {
   target: ImportTarget | null
   rows: PreviewRow[]
   teamOptions: TeamSummary[]
+  /** La última fecha que tiene partidos cargados, o 0. Para ofrecer otro número. */
+  lastRound: number
 }
 
-const EMPTY_PREVIEW: Preview = { target: null, rows: [], teamOptions: [] }
+const EMPTY_PREVIEW: Preview = { target: null, rows: [], teamOptions: [], lastRound: 0 }
 const DAY_MS = 24 * 60 * 60 * 1000
 
 type TournamentMatch = Pick<
@@ -76,9 +78,14 @@ const fetchEspnEvents = async (source: EspnSource, now: Date): Promise<EspnEvent
   return [...byId.values()]
 }
 
+/**
+ * Los equipos para elegir: primero los que ya juegan en el torneo y después el
+ * resto, para que un equipo que se suma a mitad de torneo también se pueda
+ * elegir. `teams` llega ordenado por nombre, y cada grupo conserva ese orden.
+ */
 const tournamentTeams = (teams: TeamSummary[], matches: TournamentMatch[]) => {
   const ids = new Set(matches.flatMap(m => [m.home_team_id, m.away_team_id]))
-  return ids.size > 0 ? teams.filter(team => ids.has(team.id)) : teams
+  return [...teams.filter(team => ids.has(team.id)), ...teams.filter(team => !ids.has(team.id))]
 }
 
 const countTeams = (matches: TournamentMatch[]) => {
@@ -90,6 +97,9 @@ export const useEspnImport = (tournament: Pick<Tournament, 'id' | 'slug'> | null
   const queryClient = useQueryClient()
   const tournamentId = tournament?.id ?? null
   const source = tournament ? ESPN_SOURCES[tournament.slug] : undefined
+  // La fecha que eligió el admin. Va en un ref y no en la key: la consulta se
+  // dispara a mano con `refetch`, que lee el valor del momento.
+  const forcedRound = useRef<number | null>(null)
 
   const previewQuery = useQuery({
     queryKey: queryKeys.espnPreview(tournamentId),
@@ -108,9 +118,11 @@ export const useEspnImport = (tournament: Pick<Tournament, 'id' | 'slug'> | null
         season: source.season,
         matchesMeta: matches,
         teamCount: countTeams(matches),
+        roundNumber: forcedRound.current ?? undefined,
       })
       const teamOptions = tournamentTeams(teams, matches)
-      if (!target) return { ...EMPTY_PREVIEW, teamOptions }
+      const lastRound = matches.length > 0 ? Math.max(...matches.map(m => m.round_number)) : 0
+      if (!target) return { ...EMPTY_PREVIEW, teamOptions, lastRound }
       const previousRound =
         target.phase.kind === 'playoff'
           ? matches.filter(m => m.round_number === target.roundNumber - 1 && m.is_playoff)
@@ -123,7 +135,7 @@ export const useEspnImport = (tournament: Pick<Tournament, 'id' | 'slug'> | null
         teams,
         now,
       })
-      return { target, rows, teamOptions }
+      return { target, rows, teamOptions, lastRound }
     },
   })
 
@@ -186,9 +198,14 @@ export const useEspnImport = (tournament: Pick<Tournament, 'id' | 'slug'> | null
     [mutateAsync]
   )
 
-  const search = useCallback(() => {
-    refetch()
-  }, [refetch])
+  /** Busca la próxima fecha o, con `roundNumber`, arma esa. */
+  const search = useCallback(
+    (roundNumber?: number) => {
+      forcedRound.current = roundNumber ?? null
+      refetch()
+    },
+    [refetch]
+  )
 
   return useMemo(
     () => ({
@@ -197,6 +214,7 @@ export const useEspnImport = (tournament: Pick<Tournament, 'id' | 'slug'> | null
       target: preview.target,
       rows: preview.rows,
       teamOptions: preview.teamOptions,
+      lastRound: preview.lastRound,
       loading: previewQuery.isFetching,
       error: previewQuery.error,
       confirm,

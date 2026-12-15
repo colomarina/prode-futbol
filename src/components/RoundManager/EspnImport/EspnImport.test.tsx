@@ -78,6 +78,7 @@ const setHook = (overrides: Partial<Hook> = {}) => {
     target: null,
     rows: [],
     teamOptions: TOURNAMENT_TEAMS,
+    lastRound: 17,
     loading: false,
     error: null,
     confirm: vi
@@ -131,7 +132,7 @@ describe('EspnImport', () => {
     expect(screen.getByText('Cambia (antes 22:00)')).toBeInTheDocument()
     expect(screen.getByText('Sin horario')).toBeInTheDocument()
     expect(screen.getByText('Sin cambios')).toBeInTheDocument()
-    expect(screen.getByText('Cerrado')).toBeInTheDocument()
+    expect(screen.getByText('Cerrado (cargado 17:00)')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirmar carga (2)' })).toBeEnabled()
   })
 
@@ -445,5 +446,24 @@ describe('EspnImport', () => {
     })
     render(<EspnImport />)
     expect(screen.getByRole('button', { name: 'Confirmar carga (0)' })).toBeDisabled()
+  })
+
+  it('en la fase regular deja elegir otro número de fecha y busca esa', async () => {
+    setHook({
+      target: { ...TARGET, roundNumber: 12, roundName: 'Fecha 12', phase: { kind: 'regular' } },
+      rows: [row('new')],
+      lastRound: 12,
+    })
+    render(<EspnImport />)
+    await userEvent.click(screen.getByRole('button', { name: /Número de fecha/ }))
+    expect(screen.getAllByRole('option')).toHaveLength(13)
+    await userEvent.click(screen.getByRole('option', { name: 'Fecha 9' }))
+    expect(hook.search).toHaveBeenCalledWith(9)
+  })
+
+  it('en un playoff no ofrece cambiar la fecha', () => {
+    setHook({ target: TARGET, rows: [row('new')] })
+    render(<EspnImport />)
+    expect(screen.queryByRole('button', { name: /Número de fecha/ })).toBeNull()
   })
 })
