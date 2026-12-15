@@ -34,3 +34,6 @@ yarn-error.log*
 !eslint.config.js
 !vite.config.js
 !vitest.config.js
+
+# Salida de playwright-cli (capturas y logs de consola de pruebas a mano)
+.playwright-cli/
