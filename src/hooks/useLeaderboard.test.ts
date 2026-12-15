@@ -35,7 +35,6 @@ const setup = (overrides = {}, rpcResults = {}) => {
       rounds: { data: [{ round_number: 1 }, { round_number: 2 }], error: null },
       round_scores: { data: ROUND_SCORES, error: null },
       matches: { data: [], error: null },
-      general_leaderboard: { data: [], error: null },
       ...overrides,
     },
     rpcResults

@@ -45,18 +45,20 @@ Lo que no se ve en los tipos y decide cómo se consulta:
   `is_locked`), no de las fechas de los partidos.
 - **Pagos** (`payments`, `payment_allocations`, `round_payments`, `round_finances`): sin UI, con
   datos reales. `payments` y `round_payments` no tienen `tournament_id`, y la PK de
-  `round_finances` es solo `round_number`: retomar la feature exige arreglar eso primero.
+  `round_finances` es solo `round_number`: retomar la feature exige arreglar eso primero. Sus
+  RPCs se borraron el 15/12 (`supabase/migrations/20261215155716_limpieza_vistas_rol_pagos.sql`, con rollback). Quedan las tablas, sus policies y los dos
+  triggers de `round_payments` (`updated_at` y la sincronización con `round_finances`).
 
 ## Vistas
 
-`general_leaderboard` es la única que queda y no la usa nadie desde el 15/12. Las demás se
-borraron el 14/12 (`supabase/migrations/20261214202115_limpieza_esquema.sql`).
+No queda ninguna en `public`. `general_leaderboard` se borró el 15/12 (`supabase/migrations/20261215155716_limpieza_vistas_rol_pagos.sql`) y
+las demás el 14/12 (`supabase/migrations/20261214202115_limpieza_esquema.sql`).
 
 Las RPCs que usa el cliente están en `CLAUDE.md`, "Capa de datos".
 
 ## Políticas RLS y triggers
 
-Inventario del 2026-12-14, después de `docs/sql/2026-12-14_seguridad_pronosticos.sql`. Para
+Inventario del 2026-12-14 (el trigger de `profiles`, del 15/12), después de `docs/sql/2026-12-14_seguridad_pronosticos.sql`. Para
 volver a tomarlo: `select * from pg_policies where schemaname = 'public'`.
 
 **El trigger de puntos y el recálculo saltean RLS.** Son `SECURITY DEFINER` con dueño
@@ -69,7 +71,7 @@ eso `round_scores` no necesita ninguna policy de escritura.
 | `round_scores` | Todos | **Ninguna** desde la API |
 | `matches`, `teams`, `rounds` | Todos | Solo `is_admin()` |
 | `tournaments` | Todos | INSERT y UPDATE solo admin (por `profiles.role`) |
-| `profiles` | Todos | INSERT y UPDATE del dueño. El trigger `trg_prevent_profile_role_change` (BEFORE UPDATE) impide cambiarse el `role` |
+| `profiles` | Todos | INSERT y UPDATE del dueño. El trigger `trg_prevent_profile_role_change` (BEFORE INSERT OR UPDATE) impide elegir el `role` al crear el perfil y cambiarlo después |
 | `team_external_ids` | Solo admin | Solo por `admin_sync_round` |
 | `world_cup_predictions` | El dueño o el admin | INSERT y UPDATE del dueño si no está bloqueado (`world_cup_is_locked`) |
 | `world_cup_teams`, `world_cup_bonus_config`, `world_cup_bonus_scores`, `world_cup_official_results` | Todos | Solo `is_admin()` |
@@ -82,7 +84,7 @@ Triggers propios:
 | `auth.users` | `on_auth_user_created` | `handle_new_user`: crea el perfil copiando solo `username` y `full_name` de la metadata |
 | `matches` | `update_points_on_match_result` | Ver "Cálculo de puntos" |
 | `predictions` | `trg_guard_prediction_write` | Solo para escrituras de la API (`current_user` `authenticated`/`anon`): no deja escribir `points` y descarta sin error la fila de un partido ya empezado |
-| `profiles` | `trg_prevent_profile_role_change` | No deja cambiarse el `role` por la API |
+| `profiles` | `trg_prevent_profile_role_change` | Por la API (con JWT): un perfil nuevo nace `user` y el `role` no se puede cambiar. Sin JWT (panel, `service_role`, `handle_new_user`) no interviene |
 | `rounds` | `check_round_status_transition` | Valida transiciones de `status` |
 | `world_cup_predictions` | `trg_validate_world_cup_prediction_teams` | Valida que los equipos sean del torneo |
 | varias | `*_updated_at` | Mantienen `updated_at` |

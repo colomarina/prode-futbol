@@ -351,21 +351,7 @@ export type Database = {
             foreignKeyName: "round_payments_updated_by_fkey"
             columns: ["updated_by"]
             isOneToOne: false
-            referencedRelation: "general_leaderboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "round_payments_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
             referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "round_payments_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "general_leaderboard"
             referencedColumns: ["id"]
           },
           {
@@ -414,13 +400,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "rounds"
             referencedColumns: ["tournament_id", "round_number"]
-          },
-          {
-            foreignKeyName: "round_scores_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "general_leaderboard"
-            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "round_scores_user_id_fkey"
@@ -605,13 +584,6 @@ export type Database = {
             foreignKeyName: "world_cup_bonus_config_locked_by_fkey"
             columns: ["locked_by"]
             isOneToOne: false
-            referencedRelation: "general_leaderboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_bonus_config_locked_by_fkey"
-            columns: ["locked_by"]
-            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -653,13 +625,6 @@ export type Database = {
             columns: ["tournament_id"]
             isOneToOne: false
             referencedRelation: "tournaments"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_bonus_scores_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "general_leaderboard"
             referencedColumns: ["id"]
           },
           {
@@ -763,13 +728,6 @@ export type Database = {
             columns: ["most_cards_team_id"]
             isOneToOne: false
             referencedRelation: "teams"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_official_results_published_by_fkey"
-            columns: ["published_by"]
-            isOneToOne: false
-            referencedRelation: "general_leaderboard"
             referencedColumns: ["id"]
           },
           {
@@ -935,13 +893,6 @@ export type Database = {
             foreignKeyName: "world_cup_predictions_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
-            referencedRelation: "general_leaderboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "world_cup_predictions_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -986,18 +937,7 @@ export type Database = {
       }
     }
     Views: {
-      general_leaderboard: {
-        Row: {
-          avatar_url: string | null
-          full_name: string | null
-          id: string | null
-          rounds_played: number | null
-          total_points: number | null
-          username: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
+      [_ in never]: never
     }
     Functions: {
       _lock_round_scores: {
@@ -1008,10 +948,6 @@ export type Database = {
       _refresh_round_scores: {
         Args: { p_round_number: number; p_tournament_id: string }
         Returns: undefined
-      }
-      _round_collides_with_other_tournament: {
-        Args: { p_round_number: number; p_tournament_id: string }
-        Returns: boolean
       }
       _score_differences: {
         Args: { p_tournament_id: string }
@@ -1116,79 +1052,9 @@ export type Database = {
         }
         Returns: number
       }
-      get_all_round_financial_summaries: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          collected_amount: number
-          difference_amount: number
-          entry_fee_amount: number
-          paid_users: number
-          pending_users: number
-          prize_amount: number
-          round_number: number
-          round_status: string
-          running_balance: number
-        }[]
-      }
-      get_all_round_financial_summaries_by_tournament: {
-        Args: { p_tournament_id: string }
-        Returns: {
-          collected_amount: number
-          difference_amount: number
-          entry_fee_amount: number
-          paid_users: number
-          pending_users: number
-          prize_amount: number
-          round_number: number
-          round_status: string
-          running_balance: number
-        }[]
-      }
-      get_my_round_payment_status: {
-        Args: { p_round_number: number }
-        Returns: boolean
-      }
-      get_my_round_payment_status_by_tournament: {
-        Args: { p_round_number: number; p_tournament_id: string }
-        Returns: boolean
-      }
-      get_personal_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       get_personal_stats_by_tournament: {
         Args: { p_tournament_id: string }
         Returns: Json
-      }
-      get_round_financial_summary: {
-        Args: { p_round_number: number }
-        Returns: {
-          collected_amount: number
-          difference_amount: number
-          entry_fee_amount: number
-          paid_users: number
-          pending_users: number
-          prize_amount: number
-          round_number: number
-          round_status: string
-        }[]
-      }
-      get_round_payments_status: {
-        Args: { p_round_number: number }
-        Returns: {
-          full_name: string
-          has_paid: boolean
-          paid_at: string
-          user_id: string
-          username: string
-        }[]
-      }
-      get_round_payments_status_by_tournament: {
-        Args: { p_round_number: number; p_tournament_id: string }
-        Returns: {
-          full_name: string
-          has_paid: boolean
-          paid_at: string
-          user_id: string
-          username: string
-        }[]
       }
       get_round_predictions_summary_by_tournament_v2: {
         Args: { p_round_num: number; p_tournament_id: string }
@@ -1232,67 +1098,12 @@ export type Database = {
         Args: { p_tournament_id: string }
         Returns: undefined
       }
-      register_payment: {
-        Args: {
-          p_allocations?: Json
-          p_notes?: string
-          p_payment_date?: string
-          p_payment_method?: string
-          p_total_amount: number
-          p_user_id: string
-        }
-        Returns: string
-      }
-      register_payment_by_tournament: {
-        Args: {
-          p_allocations: Json
-          p_payment_method: string
-          p_total_amount: number
-          p_tournament_id: string
-          p_user_id: string
-        }
-        Returns: undefined
-      }
-      remove_round_allocation: {
-        Args: { p_round_number: number; p_user_id: string }
-        Returns: undefined
-      }
-      remove_round_allocation_by_tournament: {
-        Args: {
-          p_round_number: number
-          p_tournament_id: string
-          p_user_id: string
-        }
-        Returns: undefined
-      }
-      set_round_payment_status: {
-        Args: { p_has_paid: boolean; p_round_number: number; p_user_id: string }
-        Returns: undefined
-      }
       sync_one_round_payment_to_finance: {
         Args: {
           p_has_paid: boolean
           p_paid_at: string
           p_round_number: number
           p_user_id: string
-        }
-        Returns: undefined
-      }
-      upsert_round_finance: {
-        Args: {
-          p_entry_fee: number
-          p_notes?: string
-          p_prize_amount: number
-          p_round_number: number
-        }
-        Returns: undefined
-      }
-      upsert_round_finance_by_tournament: {
-        Args: {
-          p_entry_fee: number
-          p_prize_amount: number
-          p_round_number: number
-          p_tournament_id: string
         }
         Returns: undefined
       }
