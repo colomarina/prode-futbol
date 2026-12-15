@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import LoadedResultRow from './index'
+import { makeMatchWithTeams, makeTeam } from '../../../test/factories'
 
-const team = (id, name) => ({ id, name, slug: id, logo_url: null })
+const team = (id: string, name: string) => makeTeam({ id, name, slug: id })
 
 describe('LoadedResultRow', () => {
   it('en un empate de playoff dice quién pasó', () => {
-    const match = {
+    const match = makeMatchWithTeams({
       id: 'm1',
       is_playoff: true,
       home_score: 2,
@@ -14,7 +15,7 @@ describe('LoadedResultRow', () => {
       home_team: team('vel', 'Vélez Sarsfield'),
       away_team: team('bel', 'Belgrano'),
       qualifier_team: team('vel', 'Vélez Sarsfield'),
-    }
+    })
     render(<LoadedResultRow match={match} />)
 
     expect(screen.getByText('2 - 2')).toBeInTheDocument()
@@ -22,7 +23,7 @@ describe('LoadedResultRow', () => {
   })
 
   it('con ganador no aclara quién pasa', () => {
-    const match = {
+    const match = makeMatchWithTeams({
       id: 'm2',
       is_playoff: true,
       home_score: 3,
@@ -30,7 +31,7 @@ describe('LoadedResultRow', () => {
       home_team: team('riv', 'River Plate'),
       away_team: team('lan', 'Lanús'),
       qualifier_team: team('riv', 'River Plate'),
-    }
+    })
     render(<LoadedResultRow match={match} />)
 
     expect(screen.getByText('3 - 1')).toBeInTheDocument()
@@ -39,7 +40,7 @@ describe('LoadedResultRow', () => {
 })
 
 describe('LoadedResultRow: accesibilidad y escudos', () => {
-  const match = {
+  const match = makeMatchWithTeams({
     id: 'm3',
     is_playoff: false,
     home_score: 3,
@@ -47,7 +48,7 @@ describe('LoadedResultRow: accesibilidad y escudos', () => {
     home_team: { id: 'riv', name: 'River Plate', slug: 'riv', logo_url: 'https://x/riv.png' },
     away_team: { id: 'lan', name: 'Lanús', slug: 'lan', logo_url: 'https://x/lan.png' },
     qualifier_team: null,
-  }
+  })
 
   it('anuncia que el resultado esta cargado', () => {
     render(<LoadedResultRow match={match} />)

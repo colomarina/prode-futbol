@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PasswordInput from './index'
+import { definido } from '../../../test/assert'
 
 describe('PasswordInput', () => {
   it('arranca oculto', () => {
@@ -60,7 +61,7 @@ describe('PasswordInput', () => {
     const onChange = vi.fn()
     render(<PasswordInput value="" onChange={onChange} />)
 
-    await userEvent.type(document.querySelector('input'), 'a')
+    await userEvent.type(definido(document.querySelector('input')), 'a')
 
     expect(onChange).toHaveBeenCalled()
   })

@@ -2,9 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import QualifierPicker from './index'
+import { makeTeam } from '../../../test/factories'
 
-const LOCAL = { id: 'local', name: 'Argentina' }
-const VISITA = { id: 'visita', name: 'Brasil' }
+const LOCAL = makeTeam({ id: 'local', name: 'Argentina' })
+const VISITA = makeTeam({ id: 'visita', name: 'Brasil' })
 
 const renderPicker = (props = {}) =>
   render(

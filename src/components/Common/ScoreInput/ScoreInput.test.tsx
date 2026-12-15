@@ -23,7 +23,7 @@ describe('ScoreInput, editable', () => {
 
   it('al enfocarlo selecciona lo que ya hay, para poder sobrescribir de una', () => {
     render(<ScoreInput value="2" onChange={() => {}} />)
-    const input = screen.getByRole('textbox')
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     const select = vi.spyOn(input, 'select')
 
     fireEvent.focus(input)
@@ -50,7 +50,7 @@ describe('ScoreInput, solo lectura', () => {
 describe('tonos', () => {
   it('cada tono da una clase distinta', () => {
     const clases = new Set()
-    for (const tone of ['primary', 'success', 'muted']) {
+    for (const tone of ['primary', 'success', 'muted'] as const) {
       const { unmount } = render(<ScoreInput value="1" onChange={() => {}} tone={tone} />)
       clases.add(screen.getByRole('textbox').className)
       unmount()

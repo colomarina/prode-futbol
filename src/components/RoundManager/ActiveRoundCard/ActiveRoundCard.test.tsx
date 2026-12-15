@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import ActiveRoundCard from './index'
+import type { ComponentProps } from 'react'
+import { makeRound } from '../../../test/factories'
 
-const ROUND = { id: 'r18', round_number: 18, name: 'Cuartos de Final' }
+const ROUND = makeRound({ id: 'r18', round_number: 18, name: 'Cuartos de Final' })
 
-const renderCard = props =>
+const renderCard = (props: Partial<ComponentProps<typeof ActiveRoundCard>> = {}) =>
   render(
     <ActiveRoundCard
       round={ROUND}

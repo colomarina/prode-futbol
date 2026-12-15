@@ -1,11 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { CHECK_BRACKET, NOT_IN_BRACKET } from '../../../utils/espnImport/preview'
+import {
+  CHECK_BRACKET,
+  NOT_IN_BRACKET,
+  type PreviewKind,
+  type PreviewRow,
+} from '../../../utils/espnImport/preview'
+import type { EspnEvent } from '../../../utils/espnImport/parse'
+import type { ImportTarget } from '../../../utils/espnImport/target'
+import type { useEspnImport } from '../../../hooks/useEspnImport'
+import { makeTeam } from '../../../test/factories'
+import { definido } from '../../../test/assert'
 import EspnImport from './index'
 
-let hook
-let readOnly
+type Hook = ReturnType<typeof useEspnImport>
+
+let hook: Hook
+let readOnly = false
 
 vi.mock('../../../contexts/TournamentContext', () => ({
   useTournament: () => ({
@@ -18,7 +30,7 @@ vi.mock('../../../hooks/useEspnImport', () => ({
   useEspnImport: () => hook,
 }))
 
-const team = (id, name) => ({ id, name, slug: id, logo_url: null })
+const team = (id: string, name: string) => makeTeam({ id, name, slug: id })
 const TOURNAMENT_TEAMS = [team('boc', 'Boca Juniors'), team('gim', 'Gimnasia y Esgrima La Plata')]
 const TEAMS = [team('ale', 'Alemania'), ...TOURNAMENT_TEAMS]
 
@@ -26,7 +38,7 @@ vi.mock('../../../hooks/useTeams', () => ({
   useTeams: () => ({ teams: TEAMS, loading: false, error: null }),
 }))
 
-const event = (id, home, away) => ({
+const event = (id: string, home: string, away: string): EspnEvent => ({
   id,
   date: '2026-11-29T23:30Z',
   status: 'scheduled',
@@ -35,7 +47,7 @@ const event = (id, home, away) => ({
   away: { id: `e-${away}`, name: away },
 })
 
-const row = (kind, overrides = {}) => ({
+const row = (kind: PreviewKind, overrides: Partial<PreviewRow> = {}): PreviewRow => ({
   kind,
   event: event(`ev-${kind}`, 'Boca Juniors', 'Gimnasia y Esgrima La Plata'),
   homeTeamId: 'boc',
@@ -51,7 +63,7 @@ const row = (kind, overrides = {}) => ({
   ...overrides,
 })
 
-const TARGET = {
+const TARGET: ImportTarget = {
   roundNumber: 18,
   roundName: 'Cuartos de Final',
   phase: { kind: 'playoff', stage: 'cuartos' },
@@ -59,7 +71,7 @@ const TARGET = {
   warnings: [],
 }
 
-const setHook = overrides => {
+const setHook = (overrides: Partial<Hook> = {}) => {
   hook = {
     available: true,
     search: vi.fn(),
@@ -289,7 +301,7 @@ describe('EspnImport', () => {
     const { container } = render(<EspnImport />)
     const visible = screen.getByRole('list', { name: 'Partidos de la fecha' })
     expect(within(visible).getAllByRole('listitem')).toHaveLength(2)
-    const details = container.querySelector('details')
+    const details = definido(container.querySelector('details'), 'el desplegable')
     expect(within(details).getByText('2 sin cambios')).toBeInTheDocument()
     expect(within(details).getAllByText('Sin cambios')).toHaveLength(2)
   })

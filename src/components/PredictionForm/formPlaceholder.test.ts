@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { getFormPlaceholder } from './formPlaceholder'
+import { makeRound } from '../../test/factories'
 
-const LISTA = [{ round_number: 1 }]
+const LISTA = [makeRound({ round_number: 1 })]
 
 /** El caso feliz: todo cargado y con una fecha elegida. */
 const listo = {
@@ -55,13 +56,14 @@ describe('getFormPlaceholder', () => {
   })
 
   it('el esqueleto no trae mensaje: no hay ningún texto que mostrar', () => {
-    expect(getFormPlaceholder({ ...listo, matchesLoading: true }).message).toBeUndefined()
+    expect(getFormPlaceholder({ ...listo, matchesLoading: true })).toEqual({ type: 'skeleton' })
   })
 
   it('con las fechas listas pero sin ninguna elegida espera a la auto-selección', () => {
-    expect(getFormPlaceholder({ ...listo, selectedRound: null }).message).toBe(
-      'Preparando información...'
-    )
+    expect(getFormPlaceholder({ ...listo, selectedRound: null })).toEqual({
+      type: 'loading',
+      message: 'Preparando información...',
+    })
   })
 
   it('la carga de fechas gana sobre el resto', () => {
@@ -73,8 +75,8 @@ describe('getFormPlaceholder', () => {
         rounds: [],
         matchesLoading: true,
         selectedRound: null,
-      }).message
-    ).toBe('Cargando información...')
+      })
+    ).toEqual({ type: 'loading', message: 'Cargando información...' })
   })
 
   it('la falta de fechas gana sobre la carga de partidos', () => {
@@ -84,7 +86,7 @@ describe('getFormPlaceholder', () => {
         rounds: [],
         matchesLoading: true,
         selectedRound: null,
-      }).type
+      })?.type
     ).toBe('empty')
   })
 
@@ -92,8 +94,11 @@ describe('getFormPlaceholder', () => {
     it('si fallan los pronósticos no deja dibujar el formulario', () => {
       // Era el bug: el formulario se dibujaba sin lo guardado y guardar lo pisaba.
       const resultado = getFormPlaceholder({ ...listo, predictionsError: 'boom' })
-      expect(resultado).toMatchObject({ type: 'error', withSelector: true })
-      expect(resultado.message).toMatch(/no pisar lo que ya tenías guardado/)
+      expect(resultado).toMatchObject({
+        type: 'error',
+        withSelector: true,
+        message: expect.stringMatching(/no pisar lo que ya tenías guardado/),
+      })
     })
 
     it('si fallan los partidos avisa el error, no "no hay partidos"', () => {

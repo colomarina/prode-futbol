@@ -2,10 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { useEffect } from 'react'
 import RoundManager from './index'
+import { makeMatch, makeRound } from '../../test/factories'
+import type { MatchMeta, Round, Tournament } from '../../types/domain'
 
-let activeRound = null
-let matchesMeta = []
-let tournament = { id: 't1' }
+let activeRound: Round | null = null
+let matchesMeta: MatchMeta[] = []
+let tournament: Pick<Tournament, 'id'> & Partial<Tournament> = { id: 't1' }
 let importMounts = 0
 
 vi.mock('../../contexts/TournamentContext', () => ({
@@ -39,8 +41,9 @@ vi.mock('../../hooks/useMatches', () => ({
   useMatches: () => ({ matches: [], loading: false }),
 }))
 
-const CUARTOS = { id: 'r18', round_number: 18, name: 'Cuartos de Final' }
-const partido = (id, is_finished) => ({ id, round_number: 18, is_finished, is_playoff: true })
+const CUARTOS = makeRound({ id: 'r18', round_number: 18, name: 'Cuartos de Final' })
+const partido = (id: string, is_finished: boolean) =>
+  makeMatch({ id, round_number: 18, is_finished, is_playoff: true })
 
 describe('RoundManager', () => {
   beforeEach(() => {

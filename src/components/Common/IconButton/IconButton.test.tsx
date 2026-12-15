@@ -17,6 +17,7 @@ describe('IconButton', () => {
     // para un lector de pantalla. El aviso es en desarrollo, para que se note al
     // escribirlo y no en una auditoría.
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // @ts-expect-error -- falta `label` a propósito: es lo que se prueba.
     render(<IconButton>×</IconButton>)
     expect(error).toHaveBeenCalledWith(expect.stringContaining('falta `label`'))
   })

@@ -1,10 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ErrorBoundary from './index'
 
 // React escribe el error en console.error aunque el boundary lo capture.
-let consoleErrorSpy
+let consoleErrorSpy: MockInstance<typeof console.error>
 
 beforeEach(() => {
   consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -14,7 +14,7 @@ afterEach(() => {
   consoleErrorSpy.mockRestore()
 })
 
-const Explota = ({ error }) => {
+const Explota = ({ error }: { error: Error }): never => {
   throw error
 }
 

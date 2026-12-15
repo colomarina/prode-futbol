@@ -6,18 +6,27 @@ import {
   getSaveToast,
 } from './savePredictions'
 import { PREDICTION_CUTOFF_MINUTES } from '../../utils/matchTiming'
+import type { Match } from '../../types/domain'
 
 const AHORA = new Date('2026-08-13T20:00:00.000Z')
 const MINUTO = 60 * 1000
 
 /** Un horario de partido relativo a "ahora". */
-const enMinutos = minutos => new Date(AHORA.getTime() + minutos * MINUTO).toISOString()
+const enMinutos = (minutos: number) => new Date(AHORA.getTime() + minutos * MINUTO).toISOString()
 
 /** Abierto para pronosticar: falta más que la ventana de cierre. */
-const abierto = (id, extra = {}) => ({ id, match_date: enMinutos(120), ...extra })
+const abierto = (id: string, extra: Partial<Match> = {}) => ({
+  id,
+  match_date: enMinutos(120),
+  ...extra,
+})
 
 /** Cerrado: ya pasó el corte. */
-const cerrado = (id, extra = {}) => ({ id, match_date: enMinutos(-30), ...extra })
+const cerrado = (id: string, extra: Partial<Match> = {}) => ({
+  id,
+  match_date: enMinutos(-30),
+  ...extra,
+})
 
 beforeEach(() => {
   vi.useFakeTimers()

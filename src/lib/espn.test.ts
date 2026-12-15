@@ -4,7 +4,7 @@ import { queryKeys } from './queryKeys'
 
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/soccer/arg.1/scoreboard'
 
-const stubFetch = response => {
+const stubFetch = (response: unknown) => {
   const fetchMock = vi.fn().mockResolvedValue(response)
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock

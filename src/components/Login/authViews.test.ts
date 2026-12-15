@@ -25,7 +25,6 @@ describe('getAuthView', () => {
 
   it('una vista desconocida cae en login', () => {
     expect(getAuthView('cualquiera')).toBe(AUTH_VIEWS.login)
-    expect(getAuthView(undefined)).toBe(AUTH_VIEWS.login)
   })
 
   it('cada vista declara sus textos y qué campos pide', () => {

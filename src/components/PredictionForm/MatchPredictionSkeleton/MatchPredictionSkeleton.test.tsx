@@ -8,7 +8,7 @@ import MatchPredictionSkeleton from './index'
  * anuncie la carga. Los altos se verificaron midiendo en el navegador; eso no se
  * puede testear en jsdom, que no hace layout.
  */
-const tarjetas = contenedor => contenedor.querySelectorAll('[class*="card"]').length
+const tarjetas = (contenedor: HTMLElement) => contenedor.querySelectorAll('[class*="card"]').length
 
 describe('MatchPredictionSkeleton', () => {
   it('dibuja una tarjeta por partido de la fecha', () => {

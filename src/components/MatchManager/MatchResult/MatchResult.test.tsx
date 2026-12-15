@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import MatchResult from './index'
+import { makeMatchWithTeams } from '../../../test/factories'
 
 const HACE_TRES_HORAS = new Date(Date.now() - 3 * 3600 * 1000).toISOString()
 
-const MATCH = {
+const MATCH = makeMatchWithTeams({
   id: 'm1',
   round_number: 18,
   match_number: 3,
@@ -16,9 +17,9 @@ const MATCH = {
   qualifier_team_id: null,
   home_team_id: 'rc',
   away_team_id: 'bc',
-  home_team: { id: 'rc', name: 'Rosario Central', slug: 'rc', logo_url: null },
-  away_team: { id: 'bc', name: 'Barracas Central', slug: 'bc', logo_url: null },
-}
+  home_team: { id: 'rc', name: 'Rosario Central', slug: 'rc', logo_url: '' },
+  away_team: { id: 'bc', name: 'Barracas Central', slug: 'bc', logo_url: '' },
+})
 
 const SELECTOR = { name: 'Seleccionar equipo que clasifica' }
 

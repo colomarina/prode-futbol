@@ -1,8 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import RoundProgress from './index'
+import type { PlayerProgress } from '../../../hooks/useRoundProgress'
 
-const player = (id, name, predictedCount, missingMatches) => ({
+const player = (
+  id: string,
+  name: string,
+  predictedCount: number,
+  missingMatches: number[]
+): PlayerProgress => ({
   id,
   name,
   totalMatches: 4,

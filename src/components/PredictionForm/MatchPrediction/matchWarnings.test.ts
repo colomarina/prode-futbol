@@ -7,8 +7,8 @@ const MINUTO = 60 * 1000
 const HORA = 60 * MINUTO
 
 /** Un horario de partido relativo a "ahora". */
-const enMinutos = minutos => new Date(AHORA.getTime() + minutos * MINUTO).toISOString()
-const enHoras = horas => new Date(AHORA.getTime() + horas * HORA).toISOString()
+const enMinutos = (minutos: number) => new Date(AHORA.getTime() + minutos * MINUTO).toISOString()
+const enHoras = (horas: number) => new Date(AHORA.getTime() + horas * HORA).toISOString()
 
 beforeEach(() => {
   vi.useFakeTimers()

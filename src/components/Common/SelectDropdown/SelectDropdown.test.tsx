@@ -12,13 +12,20 @@ import SelectDropdown from './index'
  * el manejo de teclado sabiendo que lo de antes sigue funcionando.
  */
 
-const EQUIPOS = [
+const EQUIPOS: Equipo[] = [
   { id: 'a', name: 'Boca' },
   { id: 'b', name: 'River' },
   { id: 'c', name: 'Racing' },
 ]
 
-const armar = (props = {}) => {
+interface Equipo {
+  id: string
+  name: string
+}
+
+type Props = Parameters<typeof SelectDropdown<Equipo, string | null>>[0]
+
+const armar = (props: Partial<Props> = {}) => {
   const onSelect = props.onSelect ?? vi.fn()
   const utils = render(
     <SelectDropdown

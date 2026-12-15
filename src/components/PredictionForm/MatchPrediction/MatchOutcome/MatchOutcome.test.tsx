@@ -1,18 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import MatchOutcome from './index'
+import { makeMatchWithTeams, makePrediction, makeTeam } from '../../../../test/factories'
 
-const PARTIDO = {
+const PARTIDO = makeMatchWithTeams({
   home_score: 2,
   away_score: 1,
   is_playoff: false,
   home_team_id: 'local',
   away_team_id: 'visita',
-  home_team: { id: 'local', name: 'Argentina' },
-  away_team: { id: 'visita', name: 'Brasil' },
-}
+  home_team: makeTeam({ id: 'local', name: 'Argentina' }),
+  away_team: makeTeam({ id: 'visita', name: 'Brasil' }),
+})
 
-const PRONOSTICO = { home_prediction: 2, away_prediction: 1, points: 5 }
+const PRONOSTICO = makePrediction({ home_prediction: 2, away_prediction: 1, points: 5 })
 
 describe('MatchOutcome', () => {
   it('muestra el resultado final', () => {

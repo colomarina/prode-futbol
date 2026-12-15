@@ -1,15 +1,17 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import StageTabs from './index'
+import type { BracketRound } from '../../../utils/bracket'
+import type { PlayoffStage } from '../../../types/domain'
 
-const rounds = [
+const rounds: BracketRound[] = [
   { stage: 'octavos', label: 'Octavos de final', slots: [] },
   { stage: 'cuartos', label: 'Cuartos de final', slots: [] },
   { stage: 'semifinal', label: 'Semifinales', slots: [] },
   { stage: 'final', label: 'Final', slots: [] },
 ]
 
-const renderTabs = (selected = 'octavos') => {
+const renderTabs = (selected: PlayoffStage = 'octavos') => {
   const onSelect = vi.fn()
   render(<StageTabs rounds={rounds} selected={selected} onSelect={onSelect} panelId="panel" />)
   return onSelect

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildMatchLabels, countByProgressLevel, getProgressLevel } from './progress'
+import { makeTeam } from '../../test/factories'
 
 describe('getProgressLevel', () => {
   it('separa completo, parcial y sin empezar', () => {
@@ -45,11 +46,15 @@ describe('countByProgressLevel', () => {
 describe('buildMatchLabels', () => {
   it('arma el cruce de cada partido por su numero', () => {
     const matches = [
-      { match_number: 1, home_team: { name: 'Instituto' }, away_team: { name: 'River Plate' } },
+      {
+        match_number: 1,
+        home_team: makeTeam({ name: 'Instituto' }),
+        away_team: makeTeam({ name: 'River Plate' }),
+      },
       {
         match_number: 2,
-        home_team: { name: 'Vélez Sarsfield' },
-        away_team: { name: 'Independiente' },
+        home_team: makeTeam({ name: 'Vélez Sarsfield' }),
+        away_team: makeTeam({ name: 'Independiente' }),
       },
     ]
     expect(buildMatchLabels(matches)).toEqual({
@@ -59,7 +64,9 @@ describe('buildMatchLabels', () => {
   })
 
   it('usa un signo de pregunta si falta un equipo', () => {
-    const matches = [{ match_number: 3, home_team: null, away_team: { name: 'Barracas Central' } }]
+    const matches = [
+      { match_number: 3, home_team: null, away_team: makeTeam({ name: 'Barracas Central' }) },
+    ]
     expect(buildMatchLabels(matches)).toEqual({ 3: '? vs Barracas Central' })
   })
 

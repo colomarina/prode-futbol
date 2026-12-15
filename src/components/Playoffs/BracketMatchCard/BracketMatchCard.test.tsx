@@ -2,25 +2,31 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import BracketMatchCard from './index'
 import { formatMatchTime } from '../../../utils/matchDate'
+import { makeMatchWithTeams, makeTeam } from '../../../test/factories'
+import { definido } from '../../../test/assert'
+import type { PlayoffPrediction } from '../../../hooks/usePlayoffs'
+import type { BracketSlot } from '../../../utils/bracket'
+import type { MatchWithTeams } from '../../../types/domain'
 
-const match = (extra = {}) => ({
-  id: 'm1',
-  playoff_stage: 'octavos',
-  match_number: 1,
-  is_playoff: true,
-  home_team_id: 'river',
-  away_team_id: 'lanus',
-  home_team: { id: 'river', name: 'River Plate', logo_url: null },
-  away_team: { id: 'lanus', name: 'Lanús', logo_url: null },
-  home_score: null,
-  away_score: null,
-  qualifier_team_id: null,
-  is_finished: false,
-  match_date: '2026-11-22T22:00:00Z',
-  ...extra,
-})
+const match = (extra: Partial<MatchWithTeams> = {}) =>
+  makeMatchWithTeams({
+    id: 'm1',
+    playoff_stage: 'octavos',
+    match_number: 1,
+    is_playoff: true,
+    home_team_id: 'river',
+    away_team_id: 'lanus',
+    home_team: makeTeam({ id: 'river', name: 'River Plate' }),
+    away_team: makeTeam({ id: 'lanus', name: 'Lanús' }),
+    home_score: null,
+    away_score: null,
+    qualifier_team_id: null,
+    is_finished: false,
+    match_date: '2026-11-22T22:00:00Z',
+    ...extra,
+  })
 
-const prediction = (extra = {}) => ({
+const prediction = (extra: Partial<PlayoffPrediction> = {}): PlayoffPrediction => ({
   match_id: 'm1',
   home_prediction: 2,
   away_prediction: 1,
@@ -31,15 +37,17 @@ const prediction = (extra = {}) => ({
 
 describe('BracketMatchCard', () => {
   it('muestra A confirmar en un slot vacío', () => {
-    render(<BracketMatchCard slot={{ match: null, state: null, winnerTeamId: null }} />)
+    render(
+      <BracketMatchCard slot={{ match: null, state: null, winnerTeamId: null, sources: null }} />
+    )
 
     expect(screen.getAllByText('A confirmar')).toHaveLength(2)
   })
 
   it('en un cruce sin cargar muestra de dónde sale cada lado', () => {
-    const velez = { id: 'velez', name: 'Vélez', logo_url: null }
-    const river = { id: 'river', name: 'River Plate', logo_url: null }
-    const lanus = { id: 'lanus', name: 'Lanús', logo_url: null }
+    const velez = makeTeam({ id: 'velez', name: 'Vélez' })
+    const river = makeTeam({ id: 'river', name: 'River Plate' })
+    const lanus = makeTeam({ id: 'lanus', name: 'Lanús' })
     render(
       <BracketMatchCard
         slot={{
@@ -72,14 +80,18 @@ describe('BracketMatchCard', () => {
   })
 
   it('marca al ganador con texto, no solo color', () => {
-    const slot = {
+    const slot: BracketSlot = {
       match: match({ is_finished: true, home_score: 2, away_score: 0 }),
       state: 'finished',
       winnerTeamId: 'river',
+      sources: null,
     }
     render(<BracketMatchCard slot={slot} />)
 
-    const filaGanador = screen.getByText('River Plate').closest('[data-result]')
+    const filaGanador = definido(
+      screen.getByText('River Plate').closest<HTMLElement>('[data-result]'),
+      'la fila del ganador'
+    )
     expect(filaGanador).toHaveAttribute('data-result', 'winner')
     expect(within(filaGanador).getByText('clasificado')).toBeInTheDocument()
     expect(screen.getByText('Lanús').closest('[data-result]')).toHaveAttribute(
@@ -89,7 +101,7 @@ describe('BracketMatchCard', () => {
   })
 
   it('muestra Clasificó por penales en un empate', () => {
-    const slot = {
+    const slot: BracketSlot = {
       match: match({
         is_finished: true,
         home_score: 1,
@@ -98,6 +110,7 @@ describe('BracketMatchCard', () => {
       }),
       state: 'finished',
       winnerTeamId: 'lanus',
+      sources: null,
     }
     render(<BracketMatchCard slot={slot} />)
 
@@ -105,7 +118,11 @@ describe('BracketMatchCard', () => {
   })
 
   it('muestra el horario de un partido programado', () => {
-    render(<BracketMatchCard slot={{ match: match(), state: 'scheduled', winnerTeamId: null }} />)
+    render(
+      <BracketMatchCard
+        slot={{ match: match(), state: 'scheduled', winnerTeamId: null, sources: null }}
+      />
+    )
 
     expect(
       screen.getByText(new RegExp(formatMatchTime('2026-11-22T22:00:00Z')))
@@ -115,7 +132,7 @@ describe('BracketMatchCard', () => {
   it('dice En juego y no muestra puntos', () => {
     render(
       <BracketMatchCard
-        slot={{ match: match(), state: 'live', winnerTeamId: null }}
+        slot={{ match: match(), state: 'live', winnerTeamId: null, sources: null }}
         prediction={prediction()}
       />
     )
@@ -125,10 +142,11 @@ describe('BracketMatchCard', () => {
   })
 
   it('muestra el pronóstico y los puntos al terminar', () => {
-    const slot = {
+    const slot: BracketSlot = {
       match: match({ is_finished: true, home_score: 2, away_score: 1 }),
       state: 'finished',
       winnerTeamId: 'river',
+      sources: null,
     }
     render(<BracketMatchCard slot={slot} prediction={prediction()} />)
 
@@ -137,10 +155,11 @@ describe('BracketMatchCard', () => {
   })
 
   it('marca si acertaste el clasificado en un empate', () => {
-    const slot = {
+    const slot: BracketSlot = {
       match: match({ is_finished: true, home_score: 1, away_score: 1, qualifier_team_id: 'lanus' }),
       state: 'finished',
       winnerTeamId: 'lanus',
+      sources: null,
     }
     render(
       <BracketMatchCard
@@ -157,10 +176,11 @@ describe('BracketMatchCard', () => {
   })
 
   it('marca el clasificado acertado aunque el partido no termine empatado', () => {
-    const slot = {
+    const slot: BracketSlot = {
       match: match({ is_finished: true, home_score: 2, away_score: 0, qualifier_team_id: 'river' }),
       state: 'finished',
       winnerTeamId: 'river',
+      sources: null,
     }
     render(
       <BracketMatchCard
@@ -178,17 +198,20 @@ describe('BracketMatchCard', () => {
 
   it('dice Resultado pendiente si venció el plazo y no hay resultado', () => {
     render(
-      <BracketMatchCard slot={{ match: match(), state: 'awaiting-result', winnerTeamId: null }} />
+      <BracketMatchCard
+        slot={{ match: match(), state: 'awaiting-result', winnerTeamId: null, sources: null }}
+      />
     )
 
     expect(screen.getByText('Resultado pendiente')).toBeInTheDocument()
   })
 
   it('no habla de penales si el marcador no está cargado', () => {
-    const slot = {
+    const slot: BracketSlot = {
       match: match({ is_finished: true, qualifier_team_id: 'river' }),
       state: 'finished',
       winnerTeamId: 'river',
+      sources: null,
     }
     render(<BracketMatchCard slot={slot} />)
 
@@ -197,14 +220,14 @@ describe('BracketMatchCard', () => {
 })
 
 describe('BracketMatchCard en versus', () => {
-  const terminado = (home, away, extra = {}) =>
+  const terminado = (home: number, away: number, extra: Partial<MatchWithTeams> = {}) =>
     match({ is_finished: true, home_score: home, away_score: away, ...extra })
 
   it('el marcador se anuncia como 2 a 1', () => {
     render(
       <BracketMatchCard
         layout="versus"
-        slot={{ match: terminado(2, 1), state: 'finished', winnerTeamId: 'river' }}
+        slot={{ match: terminado(2, 1), state: 'finished', winnerTeamId: 'river', sources: null }}
       />
     )
 
@@ -217,7 +240,7 @@ describe('BracketMatchCard en versus', () => {
     render(
       <BracketMatchCard
         layout="versus"
-        slot={{ match: match(), state: 'scheduled', winnerTeamId: null }}
+        slot={{ match: match(), state: 'scheduled', winnerTeamId: null, sources: null }}
       />
     )
 
@@ -227,8 +250,8 @@ describe('BracketMatchCard en versus', () => {
   })
 
   it('un cruce sin cargar con nombres largos se puede leer entero', () => {
-    const gimnasia = { id: 'gimnasia', name: 'Gimnasia y Esgrima La Plata', logo_url: null }
-    const velez = { id: 'velez', name: 'Vélez Sarsfield', logo_url: null }
+    const gimnasia = makeTeam({ id: 'gimnasia', name: 'Gimnasia y Esgrima La Plata' })
+    const velez = makeTeam({ id: 'velez', name: 'Vélez Sarsfield' })
     render(
       <BracketMatchCard
         layout="versus"
@@ -250,7 +273,7 @@ describe('BracketMatchCard en versus', () => {
     const { container } = render(
       <BracketMatchCard
         layout="versus"
-        slot={{ match: terminado(2, 1), state: 'finished', winnerTeamId: 'river' }}
+        slot={{ match: terminado(2, 1), state: 'finished', winnerTeamId: 'river', sources: null }}
       />
     )
 
@@ -265,7 +288,7 @@ describe('BracketMatchCard en versus', () => {
     render(
       <BracketMatchCard
         layout="versus"
-        slot={{ match: partido, state: 'scheduled', winnerTeamId: null }}
+        slot={{ match: partido, state: 'scheduled', winnerTeamId: null, sources: null }}
       />
     )
 
@@ -277,7 +300,7 @@ describe('BracketMatchCard en versus', () => {
     render(
       <BracketMatchCard
         layout="versus"
-        slot={{ match: terminado(2, 1), state: 'finished', winnerTeamId: 'river' }}
+        slot={{ match: terminado(2, 1), state: 'finished', winnerTeamId: 'river', sources: null }}
       />
     )
 
@@ -287,8 +310,8 @@ describe('BracketMatchCard en versus', () => {
   })
 
   it('en un cruce sin cargar muestra de dónde sale cada lado', () => {
-    const river = { id: 'river', name: 'River Plate', logo_url: null }
-    const lanus = { id: 'lanus', name: 'Lanús', logo_url: null }
+    const river = makeTeam({ id: 'river', name: 'River Plate' })
+    const lanus = makeTeam({ id: 'lanus', name: 'Lanús' })
     render(
       <BracketMatchCard
         layout="versus"
@@ -310,7 +333,12 @@ describe('BracketMatchCard en versus', () => {
     const { unmount } = render(
       <BracketMatchCard
         layout="versus"
-        slot={{ match: match({ is_finished: true }), state: 'finished', winnerTeamId: null }}
+        slot={{
+          match: match({ is_finished: true }),
+          state: 'finished',
+          winnerTeamId: null,
+          sources: null,
+        }}
       />
     )
     expect(screen.queryByText('Clasificó por penales')).not.toBeInTheDocument()
@@ -319,7 +347,7 @@ describe('BracketMatchCard en versus', () => {
     render(
       <BracketMatchCard
         layout="versus"
-        slot={{ match: terminado(1, 1), state: 'finished', winnerTeamId: null }}
+        slot={{ match: terminado(1, 1), state: 'finished', winnerTeamId: null, sources: null }}
       />
     )
     expect(screen.queryByText('Clasificó por penales')).not.toBeInTheDocument()
@@ -329,7 +357,7 @@ describe('BracketMatchCard en versus', () => {
     render(
       <BracketMatchCard
         layout="versus"
-        slot={{ match: terminado(2, 1), state: 'finished', winnerTeamId: 'river' }}
+        slot={{ match: terminado(2, 1), state: 'finished', winnerTeamId: 'river', sources: null }}
         prediction={prediction()}
       />
     )

@@ -1,17 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import { resolveQualifier, getQualifierToSync } from './qualifier'
+import { makeMatchWithTeams, makePrediction } from '../../../test/factories'
+import type { MatchWithTeams } from '../../../types/domain'
 
 const LOCAL = 'team-local'
 const VISITA = 'team-visita'
 
-const partido = (extra = {}) => ({
-  is_playoff: true,
-  home_team_id: LOCAL,
-  away_team_id: VISITA,
-  ...extra,
-})
+const partido = (extra: Partial<MatchWithTeams> = {}) =>
+  makeMatchWithTeams({ is_playoff: true, home_team_id: LOCAL, away_team_id: VISITA, ...extra })
 
-const escribiendo = (home, away, qualifier) => ({ home, away, qualifier })
+const escribiendo = (home: string, away: string, qualifier?: string) => ({
+  home,
+  away,
+  qualifier,
+})
 
 describe('resolveQualifier: cuándo se muestra el selector', () => {
   it('no se muestra si el partido no es de playoff', () => {
@@ -104,7 +106,7 @@ describe('resolveQualifier: quién queda elegido', () => {
     expect(
       resolveQualifier({
         match: partido(),
-        existingPrediction: { qualifier_prediction_id: VISITA },
+        existingPrediction: makePrediction({ qualifier_prediction_id: VISITA }),
         predictionValue: escribiendo('1', '1'),
         canPredict: true,
       }).selectedTeamId
@@ -193,7 +195,7 @@ describe('getQualifierToSync', () => {
     expect(
       getQualifierToSync({
         match: partido(),
-        existingPrediction: { qualifier_prediction_id: VISITA },
+        existingPrediction: makePrediction({ qualifier_prediction_id: VISITA }),
         predictionValue: escribiendo('1', '1'),
         canPredict: true,
       })

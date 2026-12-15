@@ -23,7 +23,7 @@ describe('MatchupLogos', () => {
 
   it('sin escudo muestra igual el nombre', () => {
     const { container } = render(
-      <MatchupLogos home={{ ...VELEZ, logo_url: null }} away={IND} middle="1 - 0" />
+      <MatchupLogos home={{ ...VELEZ, logo_url: '' }} away={IND} middle="1 - 0" />
     )
 
     expect(screen.getByText('Vélez Sarsfield')).toBeInTheDocument()

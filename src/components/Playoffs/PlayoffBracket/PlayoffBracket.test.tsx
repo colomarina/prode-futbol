@@ -1,27 +1,37 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, within, act, fireEvent } from '@testing-library/react'
 import PlayoffBracket from './index'
+import { makeMatchWithTeams, makeTeam } from '../../../test/factories'
+import type { MatchesByStage } from '../../../hooks/usePlayoffs'
+import type { MatchWithTeams, PlayoffStage } from '../../../types/domain'
 
 const PAST = '2026-11-10T20:00:00Z'
 
-const m = (stage, number, home, away, extra = {}) => ({
-  id: `${stage}-${number}`,
-  playoff_stage: stage,
-  match_number: number,
-  is_playoff: true,
-  home_team_id: home,
-  away_team_id: away,
-  home_team: { id: home, name: home, logo_url: null },
-  away_team: { id: away, name: away, logo_url: null },
-  home_score: null,
-  away_score: null,
-  qualifier_team_id: null,
-  is_finished: false,
-  match_date: '2099-01-01T20:00:00Z',
-  ...extra,
-})
+const m = (
+  stage: PlayoffStage,
+  number: number,
+  home: string,
+  away: string,
+  extra: Partial<MatchWithTeams> = {}
+) =>
+  makeMatchWithTeams({
+    id: `${stage}-${number}`,
+    playoff_stage: stage,
+    match_number: number,
+    is_playoff: true,
+    home_team_id: home,
+    away_team_id: away,
+    home_team: makeTeam({ id: home }),
+    away_team: makeTeam({ id: away }),
+    home_score: null,
+    away_score: null,
+    qualifier_team_id: null,
+    is_finished: false,
+    match_date: '2099-01-01T20:00:00Z',
+    ...extra,
+  })
 
-const stages = (partial = {}) => ({
+const stages = (partial: Partial<MatchesByStage> = {}): MatchesByStage => ({
   '32avos': [],
   '16avos': [],
   octavos: [],
@@ -31,10 +41,10 @@ const stages = (partial = {}) => ({
   ...partial,
 })
 
-const octavos = (extra = () => ({})) =>
+const octavos = (extra: (i: number) => Partial<MatchWithTeams> = () => ({})) =>
   Array.from({ length: 8 }, (_, i) => m('octavos', i + 1, `h${i + 1}`, `a${i + 1}`, extra(i)))
 
-const renderBracket = matchesByStage =>
+const renderBracket = (matchesByStage: MatchesByStage) =>
   render(<PlayoffBracket matchesByStage={matchesByStage} predictionsByMatch={{}} />)
 
 describe('PlayoffBracket', () => {
@@ -77,7 +87,7 @@ describe('PlayoffBracket', () => {
   })
 
   it('muestra el tercer puesto aparte de la final', () => {
-    const terminado = (home, away, date) => ({
+    const terminado = (home: number, away: number, date: string) => ({
       is_finished: true,
       home_score: home,
       away_score: away,
@@ -153,7 +163,7 @@ describe('PlayoffBracket: accesibilidad y tiempo', () => {
 })
 
 describe('PlayoffBracket en el celular', () => {
-  const terminado = (home, away, date) => ({
+  const terminado = (home: number, away: number, date: string) => ({
     is_finished: true,
     home_score: home,
     away_score: away,

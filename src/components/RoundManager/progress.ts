@@ -11,7 +11,9 @@ export const getProgressLevel = (progress: number): ProgressLevel => {
 }
 
 /** Cuántos jugadores hay en cada nivel. Alimenta las tres tarjetas del resumen. */
-export const countByProgressLevel = (players: PlayerProgress[]): Record<ProgressLevel, number> => {
+export const countByProgressLevel = (
+  players: Pick<PlayerProgress, 'progress'>[]
+): Record<ProgressLevel, number> => {
   const counts = { complete: 0, partial: 0, none: 0 }
   players.forEach(player => {
     counts[getProgressLevel(player.progress)] += 1

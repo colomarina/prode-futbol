@@ -10,7 +10,7 @@ describe('Badge', () => {
 
   it('cada tono da una clase distinta', () => {
     const clases = new Set()
-    for (const tone of ['primary', 'success', 'error', 'warning', 'info', 'neutral']) {
+    for (const tone of ['primary', 'success', 'error', 'warning', 'info', 'neutral'] as const) {
       const { unmount } = render(<Badge tone={tone}>x</Badge>)
       clases.add(screen.getByText('x').className)
       unmount()
