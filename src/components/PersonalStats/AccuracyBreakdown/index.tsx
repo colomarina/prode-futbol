@@ -2,8 +2,8 @@ import type { AccuracyBreakdown as AccuracyBreakdownData } from '../../../utils/
 import styles from './AccuracyBreakdown.module.css'
 
 /**
- * El desglose llega **parcial** a proposito: cuando sale de la RPC puede venir sin
- * campos, y de ahi los `??` de abajo. Ver `normalizeStats`.
+ * Acepta un desglose **parcial**, de ahi los `??` de abajo: viene de cuando las
+ * estadisticas podian salir de una RPC con campos de menos.
  */
 interface AccuracyBreakdownProps {
   breakdown?: Partial<AccuracyBreakdownData> | null

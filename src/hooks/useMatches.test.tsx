@@ -78,4 +78,28 @@ describe('useMatches', () => {
 
     expect(mock.queriesTo('matches')[0].orders).toEqual(['match_date', 'match_number'])
   })
+
+  it('sin torneo no consulta, aunque haya fecha', async () => {
+    // Los `round_number` se repiten entre torneos: filtrar solo por fecha traía
+    // partidos de todos. Antes el filtro por torneo era opcional.
+    mock = createSupabaseMock({ matches: { data: MATCHES, error: null } })
+    const { useMatches } = await import('./useMatches')
+
+    const { result } = renderHook(() => useMatches(4, null), { wrapper: createWrapper() })
+
+    expect(result.current.loading).toBe(false)
+    expect(result.current.matches).toEqual([])
+    expect(mock.callsTo('matches')).toBe(0)
+  })
+
+  it('con torneo filtra siempre por tournament_id', async () => {
+    mock = createSupabaseMock({ matches: { data: MATCHES, error: null } })
+    const { useMatches } = await import('./useMatches')
+
+    const { result } = renderHook(() => useMatches(4, 't1'), { wrapper: createWrapper() })
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    expect(mock.everyQueryFilteredBy('matches', 'tournament_id')).toBe(true)
+  })
 })

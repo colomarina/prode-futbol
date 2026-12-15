@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildTournamentStats, emptyStats, normalizeStats } from './index'
+import { buildTournamentStats, emptyStats } from './index'
 import type { StatsMatch, StatsTeam } from './types'
 
 const BOCA: StatsTeam = { id: 'boca', name: 'Boca' }
@@ -164,20 +164,5 @@ describe('buildTournamentStats', () => {
 
   it('tolera que las tres entradas sean null', () => {
     expect(() => buildTournamentStats(null, null, null, 'yo')).not.toThrow()
-  })
-})
-
-describe('normalizeStats', () => {
-  it('completa los grupos anidados que falten', () => {
-    // La RPC get_personal_stats puede devolver menos campos, y la pantalla lee
-    // stats.metrics.totalPoints directo.
-    const normalizado = normalizeStats({ metrics: { totalPoints: 9 } })
-    expect(normalizado.metrics.totalPoints).toBe(9)
-    expect(normalizado.metrics.hitPercentage).toBe(0)
-    expect(normalizado.history).toEqual(emptyStats.history)
-  })
-
-  it('devuelve la forma vacía completa ante null', () => {
-    expect(normalizeStats(null)).toEqual(emptyStats)
   })
 })

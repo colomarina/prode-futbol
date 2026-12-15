@@ -68,21 +68,20 @@ export const usePredictions = (
 
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.predictions(tournamentId, roundNumber, userId),
-    enabled: Boolean(userId) && Boolean(roundNumber),
+    // Sin torneo no se consulta: la fecha sola traería los pronósticos de esa fecha
+    // en todos los torneos.
+    enabled: Boolean(userId) && Boolean(tournamentId) && Boolean(roundNumber),
     queryFn: async (): Promise<PredictionWithMatch[]> => {
       // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
-      if (!userId || !roundNumber) throw new Error('Falta el usuario o la fecha')
-      let query = supabase
+      if (!userId || !tournamentId || !roundNumber) {
+        throw new Error('Falta el usuario, el torneo o la fecha')
+      }
+      const { data: predictions, error: predictionsError } = await supabase
         .from('predictions')
         .select(PREDICTION_WITH_MATCH)
         .eq('user_id', userId)
+        .eq('matches.tournament_id', tournamentId)
         .eq('matches.round_number', roundNumber)
-
-      if (tournamentId) {
-        query = query.eq('matches.tournament_id', tournamentId)
-      }
-
-      const { data: predictions, error: predictionsError } = await query
 
       if (predictionsError) throw predictionsError
       return predictions || []
@@ -180,9 +179,9 @@ export const usePredictions = (
 
   return {
     predictions,
-    // Sin usuario o sin fecha la query queda deshabilitada; para el consumidor
+    // Sin usuario, torneo o fecha la query queda deshabilitada; para el consumidor
     // eso no es "cargando".
-    loading: Boolean(userId) && Boolean(roundNumber) && isPending,
+    loading: Boolean(userId) && Boolean(tournamentId) && Boolean(roundNumber) && isPending,
     error: error ? error.message : null,
     fetchPredictions: invalidatePredictions,
     batchUpsertPredictions,
