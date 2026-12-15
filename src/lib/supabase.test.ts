@@ -10,7 +10,7 @@ const importFresh = async () => {
 // Cargar `@supabase/supabase-js` por primera vez en el worker tarda ~3,5 s, y esa
 // carga caía adentro del primer test: bajo carga (CI, o la suite junto con un `tsc`)
 // pasaba los 5 s de timeout y fallaba un test que no tenía nada roto. Era el test
-// intermitente de pendientes. Se precarga acá, con su propio margen, y los tests
+// intermitente de `CLAUDE.md` ("Tests intermitentes"). Se precarga acá, con su propio margen, y los tests
 // miden solo lo suyo. `vi.resetModules()` no la descarta: reimporta `./supabase`,
 // no sus dependencias de `node_modules`.
 beforeAll(async () => {
