@@ -21,19 +21,20 @@ pnpm format         # prettier --write sobre src/
 pnpm format:check
 ```
 
-**Testing**: Vitest + Testing Library + jsdom. Config en `vitest.config.js`, setup en `src/test/setup.js` (importa `jest-dom` y hace `cleanup()` después de cada test). Los tests van al lado del archivo que prueban (`matchTiming.ts` → `matchTiming.test.js`).
+**Testing**: Vitest + Testing Library + jsdom. Config en `vitest.config.js`, setup en `src/test/setup.ts` (importa `jest-dom` y hace `cleanup()` después de cada test). Los tests van al lado del archivo que prueban (`matchTiming.ts` → `matchTiming.test.ts`, un componente → `.test.tsx`).
 
-Para testear un hook de datos: `src/test/supabaseMock.js` arma un mock del query builder encadenable de Supabase y cuenta consultas por tabla (útil para verificar que el cache deduplica). Ver `useRounds.test.jsx` como referencia — hay que mockear `../lib/supabase` con un getter y envolver el `renderHook` en un `QueryClientProvider` con `retry: false`.
+**Los tests están en TypeScript y `tsc` los chequea** (`pnpm typecheck` los incluye). Los fixtures se arman con `src/test/factories.ts` (`makeMatch`, `makeMatchWithTeams`, `makePrediction`, `makeRound`, `makeTournament`, `makeProfile`, `makeTeam`, `makeAnalyzed`): cada una devuelve la fila completa con defaults neutros y el test pisa solo lo que mide. Un objeto escrito a mano con tres columnas no compila contra `Match`, y completarlo a mano en cada test es ruido. Para un valor que puede ser `null`, `definido()` (`src/test/assert.ts`) lo estrecha y falla con nombre si falta, en vez de un `!`. Un test que prueba una entrada que el tipo ya no permite lleva `@ts-expect-error` con el motivo, no un cast.
+
+Para testear un hook de datos: `src/test/supabaseMock.ts` arma un mock del query builder encadenable de Supabase y cuenta consultas por tabla (útil para verificar que el cache deduplica). Ver `useRounds.test.tsx` como referencia — hay que mockear `../lib/supabase` con un getter (`let mock: SupabaseMock`) y envolver el `renderHook` con `createQueryWrapper()` (`src/test/queryWrapper.tsx`: un `QueryClient` por test, con `retry: false`).
 
 CI en `.github/workflows/ci.yml`: corre `lint`, `typecheck`, `format:check`, `test` y `build` en cada push a `main` y en cada PR.
 
 ## TypeScript (fase 7, terminada)
 
-**`src/` está entero en TypeScript**: 160 archivos. Los únicos `.js` que quedan son
-los tests y sus dos helpers (`src/test/`).
+**`src/` está entero en TypeScript, tests incluidos**: no queda ningún `.js`/`.jsx`.
 
 - **`pnpm build` no chequea tipos.** El build lo hace SWC, que borra las anotaciones sin mirarlas, así que **el único chequeo real es `pnpm typecheck`** (`tsc --noEmit`). Está en CI como paso propio; si se saca, un error de tipos llega a producción en verde.
-- `tsconfig.json` mantiene `allowJs: true` y `checkJs: false` por los tests, que siguen en `.js`. `types: ["vite/client"]` es lo que tipa `import.meta.env` y los imports de `*.module.css`.
+- `tsconfig.json` ya no tiene `allowJs`: un `.js` nuevo en `src/` no se chequea ni se incluye en `pnpm typecheck`. `types: ["vite/client"]` es lo que tipa `import.meta.env` y los imports de `*.module.css`.
 - **`strict` está prendido entero desde el 15/12.** Se llegó flag por flag (el 14/12 faltaban `strictNullChecks` con 126 errores y `noImplicitAny` con 82): no apagar una para hacer pasar un archivo. Cómo se resolvió, para seguir igual:
   - **Un `queryFn` con `enabled` lleva una guarda que tira** si falta el id (`if (!tournamentId) throw new Error(...)`). `enabled` ya impide que se llegue ahí: la guarda es para el compilador y para un `refetch` a mano, y es mejor que consultar con `null`. No se usó `skipToken` porque rompe `refetch`, que las pantallas usan para reintentar.
   - **Un id fijo del código que tiene que existir** se pide con una función que tira si falta, como `requireSectionPath('leaderboard')`, en vez de un `!` o de un `Navigate` a `null`.
@@ -46,7 +47,6 @@ los tests y sus dos helpers (`src/test/`).
 - Las uniones de estado (`TournamentStatus`, `RoundStatus`, …) siguen a mano y **no son el tipo de la columna**: los estados son `text` + CHECK y no enums de Postgres, así que el esquema generado los da como `string | null` (`Enums` viene vacío). Sirven para comparar y estrechar.
 - El cliente es `createClient<Database>()`, así que `.from(...).select(...)` devuelve el tipo real, incluidos los embeds con alias. Las RPCs también quedan tipadas.
 - Las funciones piden **el subconjunto de columnas que usan** (`Pick<Match, 'home_team_id' | 'away_team_id'>`) en vez de la fila entera: así sirven igual para un registro de la base y para un objeto armado en un test.
-- **Los tests siguen en `.js`.** Un fixture parcial falla por propiedades faltantes, así que migrarlos es un trabajo de fixtures y no de tipos. Es lo que queda para sacar `allowJs`.
 - **Los tipos de los componentes se importan de donde viven los datos**, no se redeclaran: las props de una pantalla de estadísticas salen de `utils/stats`, las de una fila de la tabla de `hooks/useLeaderboard`, las del bracket de `hooks/usePlayoffs`. Si un hook cambia su forma, la pantalla deja de compilar.
 - ESLint aplica las reglas del proyecto (`no-console`, `import-x`, a11y, prettier) también a `.ts`/`.tsx`, más un bloque de `typescript-eslint` al final que apaga las reglas core que se pisan con las suyas.
 
@@ -126,7 +126,7 @@ Para agregar una pantalla: entrada en `MENU_ITEMS` (si es de nivel superior) o e
 - `useMatchesMeta` es la consulta compartida de "todos los partidos del torneo" (`id, round_number, match_date, is_finished, is_playoff, external_id`). Su select es un superconjunto a propósito: la usan `useRounds`, `useAllPredictions`, `PredictionForm`, `MatchManager`, `RoundManager`, `AdminMatchSchedule`, `RoundUserSelectors`, `Leaderboard` y `Navigation`. Si necesitás otra columna de esa lista, agregala ahí en vez de crear una query nueva. Sin `tournamentId` la query queda deshabilitada (`enabled`), porque traer los partidos de todos los torneos no sirve para nada.
 - Las mutaciones invalidan en vez de parchear estado local, y conservan el contrato `{ data, error }` que ya usan los componentes.
 - Las devtools están disponibles en `pnpm dev` (botón abajo a la izquierda); son la forma de verificar que no haya queries duplicadas.
-- **Los hooks devuelven referencias estables.** `data ?? []` crea un array nuevo en cada render, y un consumidor que lo use como dependencia de un efecto que setea estado entra en bucle (`Maximum update depth exceeded`). Fue el bug de `/admin/horarios`. Envolver siempre en `useMemo` (`useMatches`, `useMatchesMeta`, `usePredictions`, `usePlayoffs`, `useLeaderboard`, `useAllPredictions`) o usar una constante a nivel de módulo (`EMPTY_DATA` en `useWorldCupBonus`, `EMPTY_MAP` en `useAllPredictions`). Hay un test de esto en `useMatches.test.jsx`.
+- **Los hooks devuelven referencias estables.** `data ?? []` crea un array nuevo en cada render, y un consumidor que lo use como dependencia de un efecto que setea estado entra en bucle (`Maximum update depth exceeded`). Fue el bug de `/admin/horarios`. Envolver siempre en `useMemo` (`useMatches`, `useMatchesMeta`, `usePredictions`, `usePlayoffs`, `useLeaderboard`, `useAllPredictions`) o usar una constante a nivel de módulo (`EMPTY_DATA` en `useWorldCupBonus`, `EMPTY_MAP` en `useAllPredictions`). Hay un test de esto en `useMatches.test.tsx`.
 - Cuándo pedir datos se expresa con `enabled`, no con un `if` adentro de un efecto. Si `enabled` es `false`, `isPending` queda en `true` para siempre: por eso los hooks devuelven `loading` combinado con la misma condición (ver `useMatches`, `usePredictions`).
 - `useLeaderboard` exporta `fetchLeaderboardData` aparte del hook: la lógica de ramas (general / por fecha / playoffs / con bonus) vive en una función suelta para que se pueda testear sin montar React.
 
