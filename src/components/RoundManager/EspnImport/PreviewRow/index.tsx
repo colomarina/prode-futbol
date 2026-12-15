@@ -16,7 +16,9 @@ const BADGES: Record<Row['kind'], { tone: BadgeTone; text: (row: Row) => string 
     tone: 'warning',
     text: row => `Cambia (antes ${formatPrevious(row)})`,
   },
-  locked: { tone: 'error', text: () => 'Cerrado' },
+  // `locked` sale de un partido encontrado, así que `previousDate` es el horario
+  // de la base: el que está por empezar o ya empezó, y por eso no se mueve.
+  locked: { tone: 'error', text: row => `Cerrado (cargado ${formatPrevious(row)})` },
   'no-time': { tone: 'neutral', text: () => 'Sin horario' },
   same: { tone: 'neutral', text: () => 'Sin cambios' },
   unresolved: { tone: 'warning', text: () => 'Elegí el equipo' },

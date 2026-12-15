@@ -121,6 +121,18 @@ describe('useEspnImport', () => {
     expect(fetchMock.mock.calls.slice(1).every(([url]) => /dates=\d{8}$/.test(url))).toBe(true)
   })
 
+  it('con un número de fecha arma esa, y la próxima búsqueda vuelve a deducirla', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => quarterfinals }))
+    const { result } = await setup()
+
+    act(() => result.current.search(19))
+    await waitFor(() => expect(result.current.target?.roundNumber).toBe(19))
+    expect(result.current.lastRound).toBe(17)
+
+    act(() => result.current.search())
+    await waitFor(() => expect(result.current.target?.roundNumber).toBe(18))
+  })
+
   it('al salir de la pantalla se olvida la vista previa', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => quarterfinals }))
     mock = createSupabaseMock({
@@ -193,7 +205,7 @@ describe('useEspnImport', () => {
     expect(definido(response).error?.message).toBe('Solo admin')
   })
 
-  it('ofrece para elegir solo los equipos del torneo', async () => {
+  it('ofrece primero los equipos del torneo y después el resto', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => quarterfinals }))
     const team = (id: string, name: string) => makeTeam({ id, name, slug: id })
     mock = createSupabaseMock({
@@ -216,7 +228,7 @@ describe('useEspnImport', () => {
 
     act(() => result.current.search())
     await waitFor(() => expect(result.current.target).not.toBeNull())
-    expect(result.current.teamOptions.map(t => t.id)).toEqual(['boc', 'gim', 'ind', 'riv'])
+    expect(result.current.teamOptions.map(t => t.id)).toEqual(['boc', 'gim', 'ind', 'riv', 'ale'])
   })
 
   it('en un torneo sin partidos ofrece todos los equipos', async () => {

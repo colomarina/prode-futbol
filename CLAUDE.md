@@ -215,10 +215,15 @@ Desde el 14/12 los cambios de la base van **versionados en `supabase/migrations/
   - se numera por el cuadro, contra la ronda anterior;
   - en la primera ronda de playoffs no hay ronda anterior: propone el número por horario, con aviso, y deja editarlo;
   - una etapa desconocida no deja confirmar.
-- **Fase regular:** ESPN no trae número de fecha. Se deduce juntando, en hasta 10 días, partidos de equipos que todavía no juegan la fecha buscada. Solo se probó con fixtures.
+- **Fase regular:** ESPN no trae número de fecha. Se deduce juntando, en hasta 10 días, partidos de equipos que todavía no juegan la fecha buscada.
+  - **Si la última fecha tiene partidos sin resultado**, primero se busca lo que le falta; si ESPN no trae nada nuevo para ella (un postergado ya cargado), se pasa a la siguiente con un aviso. Antes se quedaba en la pendiente: el Apertura 2026 habría quedado 7 fechas trabado.
+  - **En dos casos la deducción se corre y solo el admin lo puede ver:** una fecha postergada entera (la 9 del Apertura 2026 se jugó en mayo, después de la 16) y una fecha a la que le falta un partido que ESPN no trae, que se completa con uno de la siguiente. Por eso la vista previa deja **elegir el número de fecha** (solo en fase regular): vuelve a buscar armando esa.
+  - **Validada el 15/12 contra las 27 fechas regulares de Apertura y Clausura 2026**, simulando cada importación en orden con el scoreboard histórico de ESPN. Elige los mismos partidos que la base en 24 de 27; las otras 3 son 2 partidos que la base no tiene (la carga a mano se los salteó) y un hueco del caso de arriba. La simulación no quedó en el repo.
+  - **Seis equipos no se resuelven por nombre** y en la primera importación del torneo nuevo hay que elegirlos (quedan como alias): Riestra, Estudiantes LP, Unión de Santa Fe, Talleres de Córdoba, Gimnasia de Mendoza y Racing, que ESPN escribe "Deportivo Riestra", "Estudiantes de La Plata", "Unión (Santa Fe)", "Talleres (Córdoba)", "Gimnasia (Mendoza)" y "Racing Club".
 - **ESPN marca los partidos terminados con varios estados** (`STATUS_FULL_TIME`, `STATUS_FINAL_PEN`, `STATUS_FINAL_AET`). Por eso se usa `status.type.completed` y no el nombre del estado.
 - **En `RoundManager` el importador va fuera del ternario** "fecha en juego / sin fecha". Al confirmar la pantalla cambia de rama, y si el importador estuviera adentro, React lo montaría de nuevo y se perderían la vista previa y el aviso.
-- **Cómo se prueba:** en `test-sandbox`, con datos reales copiados del torneo en curso. Validado en producción con los playoffs del Clausura 2026, final incluida; los límites conocidos están en `docs/pendientes.md`, punto 2.
+- **El selector de equipo** ofrece primero los equipos del torneo y después el resto, para que un equipo que se suma a mitad de torneo también se pueda elegir. **"Cerrado"** muestra el horario de la base, que es el que lo cierra.
+- **Cómo se prueba:** en `test-sandbox`, con datos reales copiados del torneo en curso. Validado en producción con los playoffs del Clausura 2026, final incluida, y la fase regular contra el historial (arriba). Un partido postergado que el admin mueve a mano se carga en `/admin/horarios`.
 
 ### Estilos
 

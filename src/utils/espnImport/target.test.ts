@@ -223,4 +223,55 @@ describe('chooseTarget', () => {
       'La fecha 18 tiene partidos sin resultado: se busca lo que le falta a esa fecha',
     ])
   })
+
+  it('con un postergado ya cargado y nada nuevo en ESPN, pasa a la fecha siguiente', () => {
+    // La fecha 13 está completa en la base, con un partido postergado sin
+    // resultado: ESPN ya no trae nada que le falte. Antes la búsqueda se quedaba
+    // ahí hasta que se jugara (el Apertura 2026 habría quedado 7 fechas trabado).
+    const target = definido(
+      chooseTarget({
+        events: regular,
+        season: 'clausura',
+        matchesMeta: [...meta(12, 15), ...meta(13, 14), ...meta(13, 1, { finished: false })],
+        teamCount: 30,
+      }),
+      'la fecha a importar'
+    )
+    expect(target.roundNumber).toBe(14)
+    expect(target.events).toHaveLength(regular.length)
+    expect(target.warnings[0]).toBe(
+      'La fecha 13 tiene 1 partido sin resultado y ESPN no trae nada que le falte: se busca la fecha 14'
+    )
+  })
+
+  it('si para la fecha siguiente tampoco hay nada, se queda en la pendiente', () => {
+    const [played] = regular
+    const target = definido(
+      chooseTarget({
+        events: [played],
+        season: 'clausura',
+        matchesMeta: [...meta(12, 15), ...meta(13, 1, { finished: false, ids: [played.id] })],
+        teamCount: 30,
+      }),
+      'la fecha a importar'
+    )
+    expect(target.roundNumber).toBe(13)
+    expect(target.events.map(e => e.id)).toEqual([played.id])
+  })
+
+  it('con la fecha elegida a mano arma esa, aunque la deducida sea otra', () => {
+    const target = definido(
+      chooseTarget({
+        events: regular,
+        season: 'clausura',
+        matchesMeta: [...meta(12, 15), ...meta(14, 15)],
+        teamCount: 30,
+        roundNumber: 13,
+      }),
+      'la fecha a importar'
+    )
+    expect(target.roundNumber).toBe(13)
+    expect(target.roundName).toBe('Fecha 13')
+    expect(target.events).toHaveLength(regular.length)
+  })
 })
