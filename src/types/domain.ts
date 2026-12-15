@@ -27,10 +27,7 @@ export type TablesInsert<T extends keyof PublicSchema['Tables']> =
 export type TablesUpdate<T extends keyof PublicSchema['Tables']> =
   PublicSchema['Tables'][T]['Update']
 
-/** La fila de una vista: `ViewRow<'general_leaderboard'>`. */
-export type ViewRow<T extends keyof PublicSchema['Views']> = PublicSchema['Views'][T]['Row']
-
-/** Los argumentos y el retorno de una RPC: `Fn<'get_personal_stats'>['Returns']`. */
+/** Los argumentos y el retorno de una RPC: `Fn<'admin_verify_scores'>['Returns']`. */
 export type Fn<T extends keyof PublicSchema['Functions']> = PublicSchema['Functions'][T]
 
 /** Un `uuid` de Postgres. Alias por documentación: no agrega seguridad. */

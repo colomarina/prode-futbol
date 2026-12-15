@@ -19,7 +19,8 @@ import type { Profile, Uuid } from '../types/domain'
  *
  * Había una tercera, la vista `general_leaderboard`, para cuando no había torneo:
  * ahí todas las columnas son nullables y por eso `id` era `Uuid | null`. Esa rama
- * se borró al prender `strict` (ver `fetchLeaderboardData`), y con ella el null.
+ * se borró al prender `strict` (ver `fetchLeaderboardData`), y con ella el null. La vista
+ * se borró de la base el 15/12.
  */
 export interface LeaderboardEntry {
   id: Uuid

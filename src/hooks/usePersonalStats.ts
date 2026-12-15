@@ -70,7 +70,7 @@ export const usePersonalStats = (userId: Uuid | null, tournamentId: Uuid | null 
   const { data, isPending, error, refetch } = useQuery({
     queryKey: queryKeys.personalStats(tournamentId, userId),
     // Sin torneo no se consulta. Antes esa rama llamaba a la RPC `get_personal_stats`,
-    // que no filtra por torneo: mezclaba las estadísticas de todos.
+    // que no filtra por torneo: mezclaba las estadísticas de todos. Se borró de la base el 15/12.
     enabled: Boolean(userId) && Boolean(tournamentId),
     queryFn: async (): Promise<TournamentStats> => {
       // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.

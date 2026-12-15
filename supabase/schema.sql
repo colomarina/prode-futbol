@@ -129,25 +129,6 @@ $$;
 ALTER FUNCTION "public"."_refresh_round_scores"("p_tournament_id" "uuid", "p_round_number" integer) OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."_round_collides_with_other_tournament"("p_tournament_id" "uuid", "p_round_number" integer) RETURNS boolean
-    LANGUAGE "sql" STABLE
-    SET "search_path" TO 'public'
-    AS $$
-select exists (
-  select 1
-  from public.rounds r_current
-  join public.rounds r_other
-    on r_other.round_number = r_current.round_number
-   and r_other.tournament_id <> r_current.tournament_id
-  where r_current.tournament_id = p_tournament_id
-    and r_current.round_number = p_round_number
-);
-$$;
-
-
-ALTER FUNCTION "public"."_round_collides_with_other_tournament"("p_tournament_id" "uuid", "p_round_number" integer) OWNER TO "postgres";
-
-
 CREATE OR REPLACE FUNCTION "public"."_score_differences"("p_tournament_id" "uuid") RETURNS TABLE("round_number" integer, "user_id" "uuid", "username" "text", "stored_total" integer, "expected_total" integer, "wrong_predictions" integer)
     LANGUAGE "sql" STABLE
     SET "search_path" TO ''
@@ -241,7 +222,7 @@ $$;
 ALTER FUNCTION "public"."admin_recalculate_scores"("p_tournament_id" "uuid") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."admin_set_world_cup_lock"("p_tournament_id" "uuid", "p_enabled" boolean, "p_lock_at" timestamp with time zone) RETURNS "void"
+CREATE OR REPLACE FUNCTION "public"."admin_set_world_cup_lock"("p_tournament_id" "uuid", "p_enabled" boolean, "p_lock_at" timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -367,7 +348,7 @@ CREATE TABLE IF NOT EXISTS "public"."world_cup_official_results" (
 ALTER TABLE "public"."world_cup_official_results" OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."admin_upsert_world_cup_official_results"("p_tournament_id" "uuid", "p_champion_team_id" "uuid", "p_runner_up_team_id" "uuid", "p_third_place_team_id" "uuid", "p_top_scorer_text" "text", "p_best_player_text" "text", "p_best_goalkeeper_text" "text", "p_least_goals_conceded_team_id" "uuid", "p_revelation_team_id" "uuid", "p_most_assists_text" "text", "p_most_cards_team_id" "uuid", "p_will_there_be_hat_trick" boolean, "p_argentina_stage" "text", "p_final_goals" integer, "p_best_debutant_team_id" "uuid") RETURNS "public"."world_cup_official_results"
+CREATE OR REPLACE FUNCTION "public"."admin_upsert_world_cup_official_results"("p_tournament_id" "uuid", "p_champion_team_id" "uuid" DEFAULT NULL::"uuid", "p_runner_up_team_id" "uuid" DEFAULT NULL::"uuid", "p_third_place_team_id" "uuid" DEFAULT NULL::"uuid", "p_top_scorer_text" "text" DEFAULT NULL::"text", "p_best_player_text" "text" DEFAULT NULL::"text", "p_best_goalkeeper_text" "text" DEFAULT NULL::"text", "p_least_goals_conceded_team_id" "uuid" DEFAULT NULL::"uuid", "p_revelation_team_id" "uuid" DEFAULT NULL::"uuid", "p_most_assists_text" "text" DEFAULT NULL::"text", "p_most_cards_team_id" "uuid" DEFAULT NULL::"uuid", "p_will_there_be_hat_trick" boolean DEFAULT NULL::boolean, "p_argentina_stage" "text" DEFAULT NULL::"text", "p_final_goals" integer DEFAULT NULL::integer, "p_best_debutant_team_id" "uuid" DEFAULT NULL::"uuid") RETURNS "public"."world_cup_official_results"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -516,310 +497,6 @@ $$;
 
 
 ALTER FUNCTION "public"."fn_trigger_sync_payment_finance"() OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_all_round_financial_summaries"() RETURNS TABLE("round_number" integer, "round_status" "text", "entry_fee_amount" integer, "prize_amount" integer, "paid_users" bigint, "pending_users" bigint, "collected_amount" bigint, "difference_amount" bigint, "running_balance" bigint)
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-DECLARE
-  v_total_users bigint;
-BEGIN
-  IF (SELECT role FROM profiles WHERE id = auth.uid()) <> 'admin' THEN
-    RAISE EXCEPTION 'Acceso denegado';
-  END IF;
-
-  SELECT COUNT(*)::bigint INTO v_total_users
-  FROM profiles
-  WHERE role <> 'admin';
-
-  RETURN QUERY
-  WITH base AS (
-    SELECT
-      r.round_number::integer                              AS round_number,
-      r.status::text                                       AS round_status,
-      COALESCE(rf.entry_fee_amount, 2000)::integer         AS entry_fee_amount,
-      COALESCE(rf.prize_amount, 0)::integer                AS prize_amount,
-      COUNT(DISTINCT pa.user_id)::bigint                   AS paid_users,
-      COALESCE(SUM(pa.allocated_amount), 0)::bigint        AS collected_amount
-    FROM rounds r
-    LEFT JOIN round_finances rf      ON rf.round_number = r.round_number
-    LEFT JOIN payment_allocations pa ON pa.round_number = r.round_number
-    GROUP BY r.round_number, r.status, rf.entry_fee_amount, rf.prize_amount
-  )
-  SELECT
-    b.round_number::integer                                               AS round_number,
-    b.round_status::text                                                  AS round_status,
-    b.entry_fee_amount::integer                                           AS entry_fee_amount,
-    b.prize_amount::integer                                               AS prize_amount,
-    b.paid_users::bigint                                                  AS paid_users,
-    GREATEST(v_total_users - b.paid_users, 0::bigint)::bigint             AS pending_users,
-    b.collected_amount::bigint                                            AS collected_amount,
-    (b.collected_amount::bigint - b.prize_amount::bigint)::bigint         AS difference_amount,
-    (SUM(b.collected_amount::bigint - b.prize_amount::bigint) OVER (
-      ORDER BY b.round_number
-      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-    ))::bigint                                                            AS running_balance
-  FROM base b
-  ORDER BY b.round_number;
-END;
-$$;
-
-
-ALTER FUNCTION "public"."get_all_round_financial_summaries"() OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_all_round_financial_summaries_by_tournament"("p_tournament_id" "uuid") RETURNS TABLE("round_number" integer, "round_status" "text", "entry_fee_amount" numeric, "prize_amount" numeric, "paid_users" integer, "pending_users" integer, "collected_amount" numeric, "difference_amount" numeric, "running_balance" numeric)
-    LANGUAGE "plpgsql"
-    SET "search_path" TO 'public'
-    AS $$
-begin
-  if exists (
-    select 1
-    from public.rounds rt
-    join public.rounds ro
-      on ro.round_number = rt.round_number
-     and ro.tournament_id <> rt.tournament_id
-    where rt.tournament_id = p_tournament_id
-  ) then
-    raise exception
-      'Ambiguous round_number set for tournament %. Legacy finance summary is global by round_number.',
-      p_tournament_id
-      using hint = 'Migrate finance storage/functions to include tournament_id before enabling same round_number across tournaments.';
-  end if;
-
-  return query
-  select
-    s.round_number::integer,
-    s.round_status::text,
-    s.entry_fee_amount::numeric,
-    s.prize_amount::numeric,
-    s.paid_users::integer,
-    s.pending_users::integer,
-    s.collected_amount::numeric,
-    s.difference_amount::numeric,
-    s.running_balance::numeric
-  from public.get_all_round_financial_summaries() s
-  join public.rounds r
-    on r.round_number = s.round_number
-  where r.tournament_id = p_tournament_id
-  order by s.round_number;
-end;
-$$;
-
-
-ALTER FUNCTION "public"."get_all_round_financial_summaries_by_tournament"("p_tournament_id" "uuid") OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_my_round_payment_status"("p_round_number" integer) RETURNS boolean
-    LANGUAGE "plpgsql"
-    SET "search_path" TO ''
-    AS $$
-declare
-  v_has_paid boolean;
-begin
-  if auth.uid() is null then
-    return false;
-  end if;
-
-  select rp.has_paid
-  into v_has_paid
-  from public.round_payments rp
-  where rp.round_number = p_round_number
-    and rp.user_id = auth.uid()
-  limit 1;
-
-  return coalesce(v_has_paid, false);
-end;
-$$;
-
-
-ALTER FUNCTION "public"."get_my_round_payment_status"("p_round_number" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_my_round_payment_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) RETURNS boolean
-    LANGUAGE "plpgsql"
-    SET "search_path" TO 'public'
-    AS $$
-begin
-  if not exists (
-    select 1
-    from public.rounds r
-    where r.tournament_id = p_tournament_id
-      and r.round_number = p_round_number
-  ) then
-    return false;
-  end if;
-
-  if public._round_collides_with_other_tournament(p_tournament_id, p_round_number) then
-    raise exception
-      'Ambiguous round_number % for tournament %. Legacy payment function is global by round_number.',
-      p_round_number,
-      p_tournament_id
-      using hint = 'Migrate payment storage/functions to include tournament_id before enabling same round_number across tournaments.';
-  end if;
-
-  return public.get_my_round_payment_status(p_round_number);
-end;
-$$;
-
-
-ALTER FUNCTION "public"."get_my_round_payment_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_personal_stats"() RETURNS "jsonb"
-    LANGUAGE "sql"
-    SET "search_path" TO 'public'
-    AS $$
-with me as (
-  select auth.uid() as user_id
-),
-finished_predictions as (
-  select
-    p.user_id,
-    p.match_id,
-    p.home_prediction,
-    p.away_prediction,
-    coalesce(p.points, 0)::int as points,
-    m.home_score,
-    m.away_score,
-    (m.home_score + m.away_score) as total_real,
-    (p.home_prediction + p.away_prediction) as total_pred,
-    sign(p.home_prediction - p.away_prediction) as sign_pred,
-    sign(m.home_score - m.away_score) as sign_real
-  from predictions p
-  join matches m on m.id = p.match_id
-  join me on me.user_id = p.user_id
-  where m.is_finished = true
-),
-rounds_data as (
-  select
-    rs.round_number,
-    rs.total_points::int as total_points
-  from round_scores rs
-  join me on me.user_id = rs.user_id
-),
-finished_metrics as (
-  select
-    coalesce(sum(fp.points), 0)::int as total_points,
-    case
-      when count(*) = 0 then 0
-      else round(100.0 * (count(*) filter (where fp.points > 0))::numeric / count(*), 1)
-    end as hit_percentage,
-    count(*)::int as finished_matches
-  from finished_predictions fp
-),
-round_metrics as (
-  select
-    coalesce(round(avg(rd.total_points)::numeric, 1), 0) as avg_per_round,
-    coalesce(
-      jsonb_agg(
-        jsonb_build_object(
-          'roundNumber', rd.round_number,
-          'points', rd.total_points
-        )
-        order by rd.round_number
-      ),
-      '[]'::jsonb
-    ) as evolution_by_round
-  from rounds_data rd
-),
-best_round as (
-  select rd.round_number, rd.total_points
-  from rounds_data rd
-  order by rd.total_points desc, rd.round_number asc
-  limit 1
-),
-worst_round as (
-  select rd.round_number, rd.total_points
-  from rounds_data rd
-  order by rd.total_points asc, rd.round_number asc
-  limit 1
-),
-breakdown as (
-  select
-    count(*)::int as total_analyzed,
-
-    -- Pleno
-    count(*) filter (
-      where fp.home_prediction = fp.home_score
-        and fp.away_prediction = fp.away_score
-    )::int as exact_scores,
-
-    -- Acertó ganador/empate (sin pleno)
-    count(*) filter (
-      where not (
-        fp.home_prediction = fp.home_score
-        and fp.away_prediction = fp.away_score
-      )
-      and fp.sign_pred = fp.sign_real
-    )::int as winner_hits,
-
-    -- Bonus de goles: NO acertó signo, pero total goles sí, y partido con >2 goles
-    count(*) filter (
-      where not (
-        fp.home_prediction = fp.home_score
-        and fp.away_prediction = fp.away_score
-      )
-      and fp.sign_pred <> fp.sign_real
-      and fp.total_real > 2
-      and fp.total_pred = fp.total_real
-    )::int as bonus_goals
-
-  from finished_predictions fp
-),
-additional as (
-  select
-    (
-      select count(*)::int
-      from predictions p
-      join me on me.user_id = p.user_id
-    ) as total_predictions,
-    case
-      when fm.finished_matches = 0 then 0
-      else round((fm.total_points::numeric / fm.finished_matches), 2)
-    end as avg_points_per_match,
-    fm.finished_matches
-  from finished_metrics fm
-)
-select jsonb_build_object(
-  'metrics', jsonb_build_object(
-    'totalPoints', fm.total_points,
-    'hitPercentage', fm.hit_percentage,
-    'avgPerRound', rm.avg_per_round
-  ),
-  'evolutionByRound', rm.evolution_by_round,
-  'bestRound', jsonb_build_object(
-    'roundNumber', br.round_number,
-    'points', coalesce(br.total_points, 0)
-  ),
-  'worstRound', jsonb_build_object(
-    'roundNumber', wr.round_number,
-    'points', coalesce(wr.total_points, 0)
-  ),
-  'accuracyBreakdown', jsonb_build_object(
-    'exactScores', bd.exact_scores,
-    'winnerHits', bd.winner_hits,
-    'bonusGoals', bd.bonus_goals,
-    'errors', (bd.total_analyzed - bd.exact_scores - bd.winner_hits - bd.bonus_goals),
-    'totalAnalyzed', bd.total_analyzed
-  ),
-  'additionalStats', jsonb_build_object(
-    'totalPredictions', ad.total_predictions,
-    'avgPointsPerMatch', ad.avg_points_per_match,
-    'finishedMatches', ad.finished_matches
-  )
-)
-from finished_metrics fm
-cross join round_metrics rm
-cross join breakdown bd
-cross join additional ad
-left join best_round br on true
-left join worst_round wr on true;
-$$;
-
-
-ALTER FUNCTION "public"."get_personal_stats"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."get_personal_stats_by_tournament"("p_tournament_id" "uuid") RETURNS "jsonb"
@@ -972,114 +649,6 @@ $$;
 
 
 ALTER FUNCTION "public"."get_personal_stats_by_tournament"("p_tournament_id" "uuid") OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_round_financial_summary"("p_round_number" integer) RETURNS TABLE("round_number" integer, "round_status" "text", "entry_fee_amount" integer, "prize_amount" integer, "paid_users" bigint, "pending_users" bigint, "collected_amount" bigint, "difference_amount" bigint)
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-DECLARE
-  v_total_users bigint;
-BEGIN
-  IF (SELECT role FROM profiles WHERE id = auth.uid()) <> 'admin' THEN
-    RAISE EXCEPTION 'Acceso denegado';
-  END IF;
-
-  SELECT COUNT(*) INTO v_total_users
-  FROM profiles
-  WHERE role <> 'admin';
-
-  RETURN QUERY
-  SELECT
-    r.round_number,
-    r.status::text,
-    COALESCE(rf.entry_fee_amount, 2000),
-    COALESCE(rf.prize_amount, 0),
-    COUNT(DISTINCT pa.user_id),
-    GREATEST(v_total_users - COUNT(DISTINCT pa.user_id), 0),
-    COALESCE(SUM(pa.allocated_amount), 0)::bigint,
-    COALESCE(SUM(pa.allocated_amount), 0)::bigint - COALESCE(rf.prize_amount, 0)
-  FROM rounds r
-  LEFT JOIN round_finances rf      ON rf.round_number = r.round_number
-  LEFT JOIN payment_allocations pa ON pa.round_number = r.round_number
-  WHERE r.round_number = p_round_number
-  GROUP BY r.round_number, r.status, rf.entry_fee_amount, rf.prize_amount;
-END;
-$$;
-
-
-ALTER FUNCTION "public"."get_round_financial_summary"("p_round_number" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_round_payments_status"("p_round_number" integer) RETURNS TABLE("user_id" "uuid", "username" "text", "full_name" "text", "has_paid" boolean, "paid_at" timestamp with time zone)
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-declare
-  is_admin boolean;
-begin
-  select (p.role = 'admin') into is_admin
-  from public.profiles p
-  where p.id = auth.uid();
-
-  if coalesce(is_admin, false) = false then
-    raise exception 'No autorizado';
-  end if;
-
-  return query
-  select
-    pr.id as user_id,
-    pr.username,
-    pr.full_name,
-    coalesce(rp.has_paid, false) as has_paid,
-    rp.paid_at
-  from public.profiles pr
-  left join public.round_payments rp
-    on rp.user_id = pr.id
-   and rp.round_number = p_round_number
-  order by coalesce(pr.full_name, pr.username), pr.username;
-end;
-$$;
-
-
-ALTER FUNCTION "public"."get_round_payments_status"("p_round_number" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_round_payments_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) RETURNS TABLE("user_id" "uuid", "username" "text", "full_name" "text", "has_paid" boolean, "paid_at" timestamp with time zone)
-    LANGUAGE "plpgsql"
-    SET "search_path" TO 'public'
-    AS $$
-begin
-  if not exists (
-    select 1
-    from public.rounds r
-    where r.tournament_id = p_tournament_id
-      and r.round_number = p_round_number
-  ) then
-    return;
-  end if;
-
-  if public._round_collides_with_other_tournament(p_tournament_id, p_round_number) then
-    raise exception
-      'Ambiguous round_number % for tournament %. Legacy payment function is global by round_number.',
-      p_round_number,
-      p_tournament_id
-      using hint = 'Migrate payment storage/functions to include tournament_id before enabling same round_number across tournaments.';
-  end if;
-
-  return query
-  select
-    s.user_id,
-    s.username,
-    s.full_name,
-    s.has_paid,
-    s.paid_at::timestamptz
-  from public.get_round_payments_status(p_round_number) s;
-end;
-$$;
-
-
-ALTER FUNCTION "public"."get_round_payments_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."get_round_predictions_summary_by_tournament_v2"("p_tournament_id" "uuid", "p_round_num" integer) RETURNS TABLE("round_number" integer, "user_id" "uuid", "user_name" "text", "total_matches" integer, "predicted_count" integer, "missing_matches" integer[], "progress" numeric)
@@ -1285,16 +854,24 @@ CREATE OR REPLACE FUNCTION "public"."prevent_profile_role_change"() RETURNS "tri
     LANGUAGE "plpgsql"
     SET "search_path" TO 'public'
     AS $$
-  begin
-    -- auth.uid() es null cuando el UPDATE viene del panel / service_role: ahí no
-    -- interfiere y los roles se siguen gestionando desde la base. Solo se protege
-    -- el cambio cuando lo intenta un usuario a través de la API (que sí lleva JWT).
-    if auth.uid() is not null and new.role is distinct from old.role then
-      new.role := old.role;
-    end if;
+begin
+  -- auth.uid() es null cuando la escritura viene del panel, del service_role o del
+  -- alta (`handle_new_user`): ahí no interviene, y los roles se siguen gestionando
+  -- desde la base. Solo se protege lo que llega por la API, que lleva JWT.
+  if auth.uid() is null then
     return new;
-  end;
-  $$;
+  end if;
+
+  if tg_op = 'INSERT' then
+    -- Un perfil creado desde la API nace como usuario común, diga lo que diga.
+    new.role := 'user';
+  elsif new.role is distinct from old.role then
+    new.role := old.role;
+  end if;
+
+  return new;
+end;
+$$;
 
 
 ALTER FUNCTION "public"."prevent_profile_role_change"() OWNER TO "postgres";
@@ -1369,191 +946,6 @@ $$;
 
 
 ALTER FUNCTION "public"."recalculate_world_cup_bonus"("p_tournament_id" "uuid") OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."register_payment"("p_user_id" "uuid", "p_total_amount" integer, "p_payment_date" "date" DEFAULT CURRENT_DATE, "p_payment_method" "text" DEFAULT 'Transferencia'::"text", "p_notes" "text" DEFAULT NULL::"text", "p_allocations" "jsonb" DEFAULT '[]'::"jsonb") RETURNS "uuid"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-DECLARE
-  v_payment_id  uuid;
-  v_alloc       jsonb;
-  v_round_n     integer;
-  v_amount      integer;
-BEGIN
-  IF (SELECT role FROM profiles WHERE id = auth.uid()) <> 'admin' THEN
-    RAISE EXCEPTION 'Acceso denegado';
-  END IF;
-
-  -- Crear el comprobante de pago
-  INSERT INTO payments (user_id, total_amount, payment_date, payment_method, notes, created_by)
-  VALUES (p_user_id, p_total_amount, p_payment_date, p_payment_method, p_notes, auth.uid())
-  RETURNING id INTO v_payment_id;
-
-  -- Crear una allocation por cada fecha incluida en el pago
-  FOR v_alloc IN SELECT * FROM jsonb_array_elements(p_allocations) LOOP
-    v_round_n := (v_alloc->>'round_number')::integer;
-    v_amount  := (v_alloc->>'allocated_amount')::integer;
-
-    INSERT INTO payment_allocations (payment_id, user_id, round_number, allocated_amount)
-    VALUES (v_payment_id, p_user_id, v_round_n, v_amount)
-    ON CONFLICT (user_id, round_number) DO NOTHING;
-    -- Si ya existe una allocation para ese user+round, no pisamos.
-    -- En el futuro esto puede evolucionar a un UPDATE o a lanzar un error.
-
-    -- Sincronizar has_paid en la tabla existente de pagos para backward compat
-    PERFORM set_round_payment_status(v_round_n, p_user_id, true);
-  END LOOP;
-
-  RETURN v_payment_id;
-END;
-$$;
-
-
-ALTER FUNCTION "public"."register_payment"("p_user_id" "uuid", "p_total_amount" integer, "p_payment_date" "date", "p_payment_method" "text", "p_notes" "text", "p_allocations" "jsonb") OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."register_payment_by_tournament"("p_tournament_id" "uuid", "p_user_id" "uuid", "p_total_amount" numeric, "p_payment_method" "text", "p_allocations" "jsonb") RETURNS "void"
-    LANGUAGE "plpgsql"
-    SET "search_path" TO 'public'
-    AS $$
-declare
-  v_item jsonb;
-  v_round_number integer;
-begin
-  for v_item in
-    select value
-    from jsonb_array_elements(coalesce(p_allocations, '[]'::jsonb))
-  loop
-    v_round_number := nullif(v_item ->> 'round_number', '')::integer;
-
-    if v_round_number is null then
-      raise exception 'Each allocation must include round_number';
-    end if;
-
-    if not exists (
-      select 1
-      from public.rounds r
-      where r.tournament_id = p_tournament_id
-        and r.round_number = v_round_number
-    ) then
-      raise exception 'Round % does not belong to tournament %', v_round_number, p_tournament_id;
-    end if;
-
-    if public._round_collides_with_other_tournament(p_tournament_id, v_round_number) then
-      raise exception
-        'Ambiguous round_number % for tournament %. Legacy payment registration is global by round_number.',
-        v_round_number,
-        p_tournament_id
-        using hint = 'Migrate payment storage/functions to include tournament_id before enabling same round_number across tournaments.';
-    end if;
-  end loop;
-
-  perform public.register_payment(
-    p_user_id,
-    p_total_amount,
-    p_payment_method,
-    p_allocations
-  );
-end;
-$$;
-
-
-ALTER FUNCTION "public"."register_payment_by_tournament"("p_tournament_id" "uuid", "p_user_id" "uuid", "p_total_amount" numeric, "p_payment_method" "text", "p_allocations" "jsonb") OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."remove_round_allocation"("p_user_id" "uuid", "p_round_number" integer) RETURNS "void"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-BEGIN
-  IF (SELECT role FROM profiles WHERE id = auth.uid()) <> 'admin' THEN
-    RAISE EXCEPTION 'Acceso denegado';
-  END IF;
-
-  DELETE FROM payment_allocations
-  WHERE user_id    = p_user_id
-    AND round_number = p_round_number;
-
-  -- Sincronizar has_paid = false en tabla existente
-  PERFORM set_round_payment_status(p_round_number, p_user_id, false);
-END;
-$$;
-
-
-ALTER FUNCTION "public"."remove_round_allocation"("p_user_id" "uuid", "p_round_number" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."remove_round_allocation_by_tournament"("p_tournament_id" "uuid", "p_user_id" "uuid", "p_round_number" integer) RETURNS "void"
-    LANGUAGE "plpgsql"
-    SET "search_path" TO 'public'
-    AS $$
-begin
-  if not exists (
-    select 1
-    from public.rounds r
-    where r.tournament_id = p_tournament_id
-      and r.round_number = p_round_number
-  ) then
-    raise exception 'Round % does not belong to tournament %', p_round_number, p_tournament_id;
-  end if;
-
-  if public._round_collides_with_other_tournament(p_tournament_id, p_round_number) then
-    raise exception
-      'Ambiguous round_number % for tournament %. Legacy allocation removal is global by round_number.',
-      p_round_number,
-      p_tournament_id
-      using hint = 'Migrate payment storage/functions to include tournament_id before enabling same round_number across tournaments.';
-  end if;
-
-  perform public.remove_round_allocation(p_user_id, p_round_number);
-end;
-$$;
-
-
-ALTER FUNCTION "public"."remove_round_allocation_by_tournament"("p_tournament_id" "uuid", "p_user_id" "uuid", "p_round_number" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."set_round_payment_status"("p_round_number" integer, "p_user_id" "uuid", "p_has_paid" boolean) RETURNS "void"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-declare
-  is_admin boolean;
-begin
-  select (p.role = 'admin') into is_admin
-  from public.profiles p
-  where p.id = auth.uid();
-
-  if coalesce(is_admin, false) = false then
-    raise exception 'No autorizado';
-  end if;
-
-  insert into public.round_payments (
-    round_number,
-    user_id,
-    has_paid,
-    paid_at,
-    updated_by
-  )
-  values (
-    p_round_number,
-    p_user_id,
-    p_has_paid,
-    case when p_has_paid then now() else null end,
-    auth.uid()
-  )
-  on conflict (round_number, user_id)
-  do update
-  set has_paid = excluded.has_paid,
-      paid_at = excluded.paid_at,
-      updated_by = auth.uid(),
-      updated_at = now();
-end;
-$$;
-
-
-ALTER FUNCTION "public"."set_round_payment_status"("p_round_number" integer, "p_user_id" "uuid", "p_has_paid" boolean) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."set_updated_at"() RETURNS "trigger"
@@ -1702,59 +1094,6 @@ $$;
 ALTER FUNCTION "public"."update_prediction_points"() OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."upsert_round_finance"("p_round_number" integer, "p_entry_fee" integer, "p_prize_amount" integer, "p_notes" "text" DEFAULT NULL::"text") RETURNS "void"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-BEGIN
-  IF (SELECT role FROM profiles WHERE id = auth.uid()) <> 'admin' THEN
-    RAISE EXCEPTION 'Acceso denegado';
-  END IF;
-
-  INSERT INTO round_finances (round_number, entry_fee_amount, prize_amount, notes)
-  VALUES (p_round_number, p_entry_fee, p_prize_amount, p_notes)
-  ON CONFLICT (round_number) DO UPDATE SET
-    entry_fee_amount = EXCLUDED.entry_fee_amount,
-    prize_amount     = EXCLUDED.prize_amount,
-    notes            = COALESCE(EXCLUDED.notes, round_finances.notes),
-    updated_at       = now();
-END;
-$$;
-
-
-ALTER FUNCTION "public"."upsert_round_finance"("p_round_number" integer, "p_entry_fee" integer, "p_prize_amount" integer, "p_notes" "text") OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."upsert_round_finance_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer, "p_entry_fee" numeric, "p_prize_amount" numeric) RETURNS "void"
-    LANGUAGE "plpgsql"
-    SET "search_path" TO 'public'
-    AS $$
-begin
-  if not exists (
-    select 1
-    from public.rounds r
-    where r.tournament_id = p_tournament_id
-      and r.round_number = p_round_number
-  ) then
-    raise exception 'Round % does not belong to tournament %', p_round_number, p_tournament_id;
-  end if;
-
-  if public._round_collides_with_other_tournament(p_tournament_id, p_round_number) then
-    raise exception
-      'Ambiguous round_number % for tournament %. Legacy finance upsert is global by round_number.',
-      p_round_number,
-      p_tournament_id
-      using hint = 'Migrate finance storage/functions to include tournament_id before enabling same round_number across tournaments.';
-  end if;
-
-  perform public.upsert_round_finance(p_round_number, p_entry_fee, p_prize_amount);
-end;
-$$;
-
-
-ALTER FUNCTION "public"."upsert_round_finance_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer, "p_entry_fee" numeric, "p_prize_amount" numeric) OWNER TO "postgres";
-
-
 CREATE TABLE IF NOT EXISTS "public"."world_cup_predictions" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "tournament_id" "uuid" NOT NULL,
@@ -1783,7 +1122,7 @@ CREATE TABLE IF NOT EXISTS "public"."world_cup_predictions" (
 ALTER TABLE "public"."world_cup_predictions" OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."upsert_world_cup_prediction"("p_tournament_id" "uuid", "p_champion_team_id" "uuid", "p_runner_up_team_id" "uuid", "p_third_place_team_id" "uuid", "p_top_scorer_text" "text", "p_best_player_text" "text", "p_best_goalkeeper_text" "text", "p_least_goals_conceded_team_id" "uuid", "p_revelation_team_id" "uuid", "p_most_assists_text" "text", "p_most_cards_team_id" "uuid", "p_will_there_be_hat_trick" boolean, "p_argentina_stage" "text", "p_final_goals" integer, "p_best_debutant_team_id" "uuid") RETURNS "public"."world_cup_predictions"
+CREATE OR REPLACE FUNCTION "public"."upsert_world_cup_prediction"("p_tournament_id" "uuid", "p_champion_team_id" "uuid" DEFAULT NULL::"uuid", "p_runner_up_team_id" "uuid" DEFAULT NULL::"uuid", "p_third_place_team_id" "uuid" DEFAULT NULL::"uuid", "p_top_scorer_text" "text" DEFAULT NULL::"text", "p_best_player_text" "text" DEFAULT NULL::"text", "p_best_goalkeeper_text" "text" DEFAULT NULL::"text", "p_least_goals_conceded_team_id" "uuid" DEFAULT NULL::"uuid", "p_revelation_team_id" "uuid" DEFAULT NULL::"uuid", "p_most_assists_text" "text" DEFAULT NULL::"text", "p_most_cards_team_id" "uuid" DEFAULT NULL::"uuid", "p_will_there_be_hat_trick" boolean DEFAULT NULL::boolean, "p_argentina_stage" "text" DEFAULT NULL::"text", "p_final_goals" integer DEFAULT NULL::integer, "p_best_debutant_team_id" "uuid" DEFAULT NULL::"uuid") RETURNS "public"."world_cup_predictions"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public, extensions'
     AS $$
@@ -1954,48 +1293,6 @@ $$;
 ALTER FUNCTION "public"."world_cup_team_is_allowed"("p_tournament_id" "uuid", "p_team_id" "uuid") OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."profiles" (
-    "id" "uuid" NOT NULL,
-    "username" "text" NOT NULL,
-    "full_name" "text",
-    "avatar_url" "text",
-    "created_at" timestamp with time zone DEFAULT "now"(),
-    "role" "text" DEFAULT 'user'::"text",
-    CONSTRAINT "profiles_role_check" CHECK (("role" = ANY (ARRAY['admin'::"text", 'user'::"text"])))
-);
-
-
-ALTER TABLE "public"."profiles" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."round_scores" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "user_id" "uuid" NOT NULL,
-    "round_number" integer NOT NULL,
-    "total_points" integer DEFAULT 0,
-    "tournament_id" "uuid" NOT NULL
-);
-
-
-ALTER TABLE "public"."round_scores" OWNER TO "postgres";
-
-
-CREATE OR REPLACE VIEW "public"."general_leaderboard" WITH ("security_invoker"='on') AS
- SELECT "p"."id",
-    "p"."username",
-    "p"."full_name",
-    "p"."avatar_url",
-    COALESCE("sum"("rs"."total_points"), (0)::bigint) AS "total_points",
-    ("count"(DISTINCT "rs"."round_number"))::integer AS "rounds_played"
-   FROM ("public"."profiles" "p"
-     LEFT JOIN "public"."round_scores" "rs" ON (("p"."id" = "rs"."user_id")))
-  GROUP BY "p"."id", "p"."username", "p"."full_name", "p"."avatar_url"
-  ORDER BY COALESCE("sum"("rs"."total_points"), (0)::bigint) DESC, "p"."username";
-
-
-ALTER VIEW "public"."general_leaderboard" OWNER TO "postgres";
-
-
 CREATE TABLE IF NOT EXISTS "public"."matches" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "match_date" timestamp with time zone NOT NULL,
@@ -2098,6 +1395,20 @@ CREATE TABLE IF NOT EXISTS "public"."predictions" (
 ALTER TABLE "public"."predictions" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."profiles" (
+    "id" "uuid" NOT NULL,
+    "username" "text" NOT NULL,
+    "full_name" "text",
+    "avatar_url" "text",
+    "created_at" timestamp with time zone DEFAULT "now"(),
+    "role" "text" DEFAULT 'user'::"text",
+    CONSTRAINT "profiles_role_check" CHECK (("role" = ANY (ARRAY['admin'::"text", 'user'::"text"])))
+);
+
+
+ALTER TABLE "public"."profiles" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."round_finances" (
     "round_number" integer NOT NULL,
     "entry_fee_amount" integer DEFAULT 2000 NOT NULL,
@@ -2138,6 +1449,18 @@ CREATE TABLE IF NOT EXISTS "public"."round_payments" (
 
 
 ALTER TABLE "public"."round_payments" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."round_scores" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "round_number" integer NOT NULL,
+    "total_points" integer DEFAULT 0,
+    "tournament_id" "uuid" NOT NULL
+);
+
+
+ALTER TABLE "public"."round_scores" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."rounds" (
@@ -2493,7 +1816,7 @@ CREATE OR REPLACE TRIGGER "trg_payments_updated_at" BEFORE UPDATE ON "public"."p
 
 
 
-CREATE OR REPLACE TRIGGER "trg_prevent_profile_role_change" BEFORE UPDATE ON "public"."profiles" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_profile_role_change"();
+CREATE OR REPLACE TRIGGER "trg_prevent_profile_role_change" BEFORE INSERT OR UPDATE ON "public"."profiles" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_profile_role_change"();
 
 
 
@@ -3044,12 +2367,6 @@ GRANT ALL ON FUNCTION "public"."_refresh_round_scores"("p_tournament_id" "uuid",
 
 
 
-GRANT ALL ON FUNCTION "public"."_round_collides_with_other_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."_round_collides_with_other_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."_round_collides_with_other_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "service_role";
-
-
-
 REVOKE ALL ON FUNCTION "public"."_score_differences"("p_tournament_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."_score_differences"("p_tournament_id" "uuid") TO "service_role";
 
@@ -3107,55 +2424,9 @@ REVOKE ALL ON FUNCTION "public"."fn_trigger_sync_payment_finance"() FROM PUBLIC;
 
 
 
-REVOKE ALL ON FUNCTION "public"."get_all_round_financial_summaries"() FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."get_all_round_financial_summaries"() TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_all_round_financial_summaries"() TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."get_all_round_financial_summaries_by_tournament"("p_tournament_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."get_all_round_financial_summaries_by_tournament"("p_tournament_id" "uuid") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_all_round_financial_summaries_by_tournament"("p_tournament_id" "uuid") TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."get_my_round_payment_status"("p_round_number" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."get_my_round_payment_status"("p_round_number" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_my_round_payment_status"("p_round_number" integer) TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."get_my_round_payment_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."get_my_round_payment_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_my_round_payment_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."get_personal_stats"() TO "anon";
-GRANT ALL ON FUNCTION "public"."get_personal_stats"() TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_personal_stats"() TO "service_role";
-
-
-
 GRANT ALL ON FUNCTION "public"."get_personal_stats_by_tournament"("p_tournament_id" "uuid") TO "anon";
 GRANT ALL ON FUNCTION "public"."get_personal_stats_by_tournament"("p_tournament_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."get_personal_stats_by_tournament"("p_tournament_id" "uuid") TO "service_role";
-
-
-
-REVOKE ALL ON FUNCTION "public"."get_round_financial_summary"("p_round_number" integer) FROM PUBLIC;
-
-
-
-REVOKE ALL ON FUNCTION "public"."get_round_payments_status"("p_round_number" integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."get_round_payments_status"("p_round_number" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_round_payments_status"("p_round_number" integer) TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."get_round_payments_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."get_round_payments_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_round_payments_status_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer) TO "service_role";
 
 
 
@@ -3211,34 +2482,6 @@ GRANT ALL ON FUNCTION "public"."recalculate_world_cup_bonus"("p_tournament_id" "
 
 
 
-REVOKE ALL ON FUNCTION "public"."register_payment"("p_user_id" "uuid", "p_total_amount" integer, "p_payment_date" "date", "p_payment_method" "text", "p_notes" "text", "p_allocations" "jsonb") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."register_payment"("p_user_id" "uuid", "p_total_amount" integer, "p_payment_date" "date", "p_payment_method" "text", "p_notes" "text", "p_allocations" "jsonb") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."register_payment"("p_user_id" "uuid", "p_total_amount" integer, "p_payment_date" "date", "p_payment_method" "text", "p_notes" "text", "p_allocations" "jsonb") TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."register_payment_by_tournament"("p_tournament_id" "uuid", "p_user_id" "uuid", "p_total_amount" numeric, "p_payment_method" "text", "p_allocations" "jsonb") TO "anon";
-GRANT ALL ON FUNCTION "public"."register_payment_by_tournament"("p_tournament_id" "uuid", "p_user_id" "uuid", "p_total_amount" numeric, "p_payment_method" "text", "p_allocations" "jsonb") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."register_payment_by_tournament"("p_tournament_id" "uuid", "p_user_id" "uuid", "p_total_amount" numeric, "p_payment_method" "text", "p_allocations" "jsonb") TO "service_role";
-
-
-
-REVOKE ALL ON FUNCTION "public"."remove_round_allocation"("p_user_id" "uuid", "p_round_number" integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."remove_round_allocation"("p_user_id" "uuid", "p_round_number" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."remove_round_allocation"("p_user_id" "uuid", "p_round_number" integer) TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."remove_round_allocation_by_tournament"("p_tournament_id" "uuid", "p_user_id" "uuid", "p_round_number" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."remove_round_allocation_by_tournament"("p_tournament_id" "uuid", "p_user_id" "uuid", "p_round_number" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."remove_round_allocation_by_tournament"("p_tournament_id" "uuid", "p_user_id" "uuid", "p_round_number" integer) TO "service_role";
-
-
-
-REVOKE ALL ON FUNCTION "public"."set_round_payment_status"("p_round_number" integer, "p_user_id" "uuid", "p_has_paid" boolean) FROM PUBLIC;
-
-
-
 GRANT ALL ON FUNCTION "public"."set_updated_at"() TO "anon";
 GRANT ALL ON FUNCTION "public"."set_updated_at"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."set_updated_at"() TO "service_role";
@@ -3262,18 +2505,6 @@ REVOKE ALL ON FUNCTION "public"."sync_one_round_payment_to_finance"("p_user_id" 
 
 
 REVOKE ALL ON FUNCTION "public"."update_prediction_points"() FROM PUBLIC;
-
-
-
-REVOKE ALL ON FUNCTION "public"."upsert_round_finance"("p_round_number" integer, "p_entry_fee" integer, "p_prize_amount" integer, "p_notes" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."upsert_round_finance"("p_round_number" integer, "p_entry_fee" integer, "p_prize_amount" integer, "p_notes" "text") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."upsert_round_finance"("p_round_number" integer, "p_entry_fee" integer, "p_prize_amount" integer, "p_notes" "text") TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."upsert_round_finance_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer, "p_entry_fee" numeric, "p_prize_amount" numeric) TO "anon";
-GRANT ALL ON FUNCTION "public"."upsert_round_finance_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer, "p_entry_fee" numeric, "p_prize_amount" numeric) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."upsert_round_finance_by_tournament"("p_tournament_id" "uuid", "p_round_number" integer, "p_entry_fee" numeric, "p_prize_amount" numeric) TO "service_role";
 
 
 
@@ -3313,24 +2544,6 @@ GRANT ALL ON FUNCTION "public"."world_cup_team_is_allowed"("p_tournament_id" "uu
 
 
 
-GRANT ALL ON TABLE "public"."profiles" TO "anon";
-GRANT ALL ON TABLE "public"."profiles" TO "authenticated";
-GRANT ALL ON TABLE "public"."profiles" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."round_scores" TO "anon";
-GRANT ALL ON TABLE "public"."round_scores" TO "authenticated";
-GRANT ALL ON TABLE "public"."round_scores" TO "service_role";
-
-
-
-GRANT ALL ON TABLE "public"."general_leaderboard" TO "anon";
-GRANT ALL ON TABLE "public"."general_leaderboard" TO "authenticated";
-GRANT ALL ON TABLE "public"."general_leaderboard" TO "service_role";
-
-
-
 GRANT ALL ON TABLE "public"."matches" TO "anon";
 GRANT ALL ON TABLE "public"."matches" TO "authenticated";
 GRANT ALL ON TABLE "public"."matches" TO "service_role";
@@ -3355,6 +2568,12 @@ GRANT ALL ON TABLE "public"."predictions" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."profiles" TO "anon";
+GRANT ALL ON TABLE "public"."profiles" TO "authenticated";
+GRANT ALL ON TABLE "public"."profiles" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."round_finances" TO "anon";
 GRANT ALL ON TABLE "public"."round_finances" TO "authenticated";
 GRANT ALL ON TABLE "public"."round_finances" TO "service_role";
@@ -3364,6 +2583,12 @@ GRANT ALL ON TABLE "public"."round_finances" TO "service_role";
 GRANT ALL ON TABLE "public"."round_payments" TO "anon";
 GRANT ALL ON TABLE "public"."round_payments" TO "authenticated";
 GRANT ALL ON TABLE "public"."round_payments" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."round_scores" TO "anon";
+GRANT ALL ON TABLE "public"."round_scores" TO "authenticated";
+GRANT ALL ON TABLE "public"."round_scores" TO "service_role";
 
 
 
