@@ -10,21 +10,19 @@ import type { Profile, Uuid } from '../types/domain'
 /**
  * Una fila de la tabla de posiciones.
  *
- * Sale de **tres fuentes distintas** que la UI trata igual: la agregación de
- * `round_scores` que se hace acá, la vista `general_leaderboard`, y la RPC
- * `get_tournament_leaderboard_with_bonus`. Este tipo es el mínimo común de las
- * tres, y escribirlo sirvió para ver en qué se diferencian:
+ * Sale de **dos fuentes** que la UI trata igual: la agregación de `round_scores`
+ * que se hace acá y la RPC `get_tournament_leaderboard_with_bonus`. Este tipo es
+ * el mínimo común de las dos:
  *
  * - `bonus_points` **solo** viene de la RPC, o sea solo en la general del Mundial.
  * - `round_number` solo aparece en la tabla de una fecha y en la de playoffs.
- * - `id` puede ser null y eso es real: en la vista `general_leaderboard` todas las
- *   columnas son nullables. La agregación de acá descarta las filas sin
- *   `profiles.id`, así que por ese camino nunca es null. La rama de la vista es la
- *   que `App.jsx` prácticamente no deja alcanzar y que el plan propone borrar en la
- *   fase 9; cuando se prenda `strict` conviene resolver las dos cosas juntas.
+ *
+ * Había una tercera, la vista `general_leaderboard`, para cuando no había torneo:
+ * ahí todas las columnas son nullables y por eso `id` era `Uuid | null`. Esa rama
+ * se borró al prender `strict` (ver `fetchLeaderboardData`), y con ella el null.
  */
 export interface LeaderboardEntry {
-  id: Uuid | null
+  id: Uuid
   username: string | null
   full_name: string | null
   avatar_url: string | null
@@ -79,9 +77,7 @@ const buildLeaderboardFromRoundScores = (
   )
 }
 
-const fetchTournamentRoundNumbers = async (tournamentId: Uuid | null): Promise<number[] | null> => {
-  if (!tournamentId) return null
-
+const fetchTournamentRoundNumbers = async (tournamentId: Uuid): Promise<number[]> => {
   const { data, error } = await supabase
     .from('rounds')
     .select('round_number')
@@ -115,23 +111,21 @@ const PROFILE_FIELDS = `
  * contra el esquema.
  */
 const fetchRoundScoresByRounds = async (
-  tournamentId: Uuid | null,
-  roundNumbers: number[] | null | undefined,
+  tournamentId: Uuid,
+  roundNumbers: number[],
   includeRoundInSelect: boolean
 ): Promise<RoundScoreRow[]> => {
-  if (!roundNumbers?.length) return []
+  if (!roundNumbers.length) return []
 
   const baseSelect = includeRoundInSelect
     ? `user_id, total_points, round_number, ${PROFILE_FIELDS}`
     : `user_id, total_points, ${PROFILE_FIELDS}`
 
-  let query = supabase.from('round_scores').select(baseSelect).in('round_number', roundNumbers)
-
-  if (tournamentId) {
-    query = query.eq('tournament_id', tournamentId)
-  }
-
-  const { data, error } = await query
+  const { data, error } = await supabase
+    .from('round_scores')
+    .select(baseSelect)
+    .in('round_number', roundNumbers)
+    .eq('tournament_id', tournamentId)
 
   if (error) throw error
   return (data as unknown as RoundScoreRow[]) || []
@@ -140,6 +134,12 @@ const fetchRoundScoresByRounds = async (
 /**
  * Arma la tabla de posiciones. Es una función suelta y no un hook para que la
  * lógica de ramas quede testeable y `useQuery` solo se ocupe del cacheo.
+ *
+ * Exige el torneo. Antes, sin torneo, la general salía de la vista
+ * `general_leaderboard` y las demás consultaban `round_scores` sin filtro (los
+ * playoffs, con un `[17, 18, 19, 20]` fijo): datos de todos los torneos mezclados.
+ * Desde la UI no se llegaba nunca, porque siempre hay un torneo activo, y se
+ * borraron al prender `strict`.
  *
  * `isWorldCupTournament` cambia dos cosas: la general sale de la RPC con bonus, y
  * 16avos y octavos quedan afuera de la tabla agregada de playoffs porque tienen
@@ -151,34 +151,28 @@ export const fetchLeaderboardData = async ({
   isWorldCupTournament,
 }: {
   roundNumber?: number | 'playoffs' | null
-  tournamentId?: Uuid | null
+  tournamentId: Uuid
   isWorldCupTournament?: boolean
 }): Promise<LeaderboardEntry[]> => {
-  const tournamentRoundNumbers = await fetchTournamentRoundNumbers(tournamentId ?? null)
+  const tournamentRoundNumbers = await fetchTournamentRoundNumbers(tournamentId)
 
   const normalizedRoundNumber =
     roundNumber !== null && roundNumber !== undefined && roundNumber !== 'playoffs'
       ? Number(roundNumber)
       : roundNumber
 
-  if (tournamentId && (!tournamentRoundNumbers || tournamentRoundNumbers.length === 0)) {
-    return []
-  }
+  if (tournamentRoundNumbers.length === 0) return []
 
   if (roundNumber === 'playoffs') {
-    let playoffRounds = [17, 18, 19, 20]
+    const { data: playoffMatches, error: playoffMatchesError } = await supabase
+      .from('matches')
+      .select('round_number')
+      .eq('is_playoff', true)
+      .eq('tournament_id', tournamentId)
 
-    if (tournamentId) {
-      const { data: playoffMatches, error: playoffMatchesError } = await supabase
-        .from('matches')
-        .select('round_number')
-        .eq('is_playoff', true)
-        .eq('tournament_id', tournamentId)
+    if (playoffMatchesError) throw playoffMatchesError
 
-      if (playoffMatchesError) throw playoffMatchesError
-
-      playoffRounds = [...new Set((playoffMatches || []).map(match => match.round_number))]
-    }
+    let playoffRounds = [...new Set((playoffMatches || []).map(match => match.round_number))]
 
     if (isWorldCupTournament) {
       playoffRounds = playoffRounds.filter(round => !WORLD_CUP_STANDALONE_ROUNDS.has(round))
@@ -199,7 +193,7 @@ export const fetchLeaderboardData = async ({
   if (normalizedRoundNumber) {
     const roundToFetch = Number(normalizedRoundNumber)
 
-    if (tournamentId && !tournamentRoundNumbers.includes(roundToFetch)) {
+    if (!tournamentRoundNumbers.includes(roundToFetch)) {
       return []
     }
 
@@ -214,13 +208,6 @@ export const fetchLeaderboardData = async ({
   }
 
   // Tabla general
-  if (!tournamentId) {
-    const { data, error } = await supabase.from('general_leaderboard').select('*')
-
-    if (error) throw error
-    return filterHiddenPlayers(data || [])
-  }
-
   if (isWorldCupTournament) {
     const { data, error } = await supabase.rpc('get_tournament_leaderboard_with_bonus', {
       p_tournament_id: tournamentId,
@@ -242,9 +229,16 @@ export const useLeaderboard = (
 ) => {
   const queryClient = useQueryClient()
 
+  const enabled = Boolean(tournamentId)
+
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.leaderboard(tournamentId, roundNumber, isWorldCupTournament),
-    queryFn: () => fetchLeaderboardData({ roundNumber, tournamentId, isWorldCupTournament }),
+    enabled,
+    queryFn: () => {
+      // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
+      if (!tournamentId) throw new Error('No hay torneo activo')
+      return fetchLeaderboardData({ roundNumber, tournamentId, isWorldCupTournament })
+    },
   })
 
   const fetchLeaderboard = useCallback(
@@ -260,7 +254,8 @@ export const useLeaderboard = (
 
   return {
     leaderboard,
-    loading: isPending,
+    // Sin torneo la query no corre y `isPending` queda en true para siempre.
+    loading: enabled && isPending,
     error: error ? error.message : null,
     fetchLeaderboard,
   }

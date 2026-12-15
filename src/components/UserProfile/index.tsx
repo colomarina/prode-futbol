@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import TextInput from '../Common/TextInput'
 import PasswordInput from '../Common/PasswordInput'
-import Toast from '../Common/Toast'
+import Toast, { type ToastMessage } from '../Common/Toast'
 import { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT } from '../Login/authViews'
 import { toMutationError } from '../../utils/toMutationError'
 import styles from './UserProfile.module.css'
@@ -11,11 +11,11 @@ import styles from './UserProfile.module.css'
 const MIN_USERNAME_LENGTH = 3
 const MAX_USERNAME_LENGTH = 30
 
-const hasInvalidUsernameChars = value => /[^\p{L}\p{N} ]/u.test(value)
+const hasInvalidUsernameChars = (value: string) => /[^\p{L}\p{N} ]/u.test(value)
 
-const normalizeProfileValue = value => value?.trim() ?? ''
+const normalizeProfileValue = (value: string | null | undefined) => value?.trim() ?? ''
 
-const validateUsername = value => {
+const validateUsername = (value: string) => {
   const normalized = normalizeProfileValue(value)
 
   if (normalized.length < MIN_USERNAME_LENGTH) {
@@ -47,7 +47,7 @@ export default function UserProfile() {
   const [savingProfile, setSavingProfile] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
   const [error, setError] = useState('')
-  const [toast, setToast] = useState(null)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
 
   useEffect(() => {
     setUsername(profile?.username ?? '')
@@ -61,7 +61,7 @@ export default function UserProfile() {
     return username.trim() !== currentUsername || fullName.trim() !== currentFullName
   }, [username, fullName, profile])
 
-  const handleSaveProfile = async event => {
+  const handleSaveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
 
@@ -108,7 +108,7 @@ export default function UserProfile() {
     }
   }
 
-  const handleChangePassword = async event => {
+  const handleChangePassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
 

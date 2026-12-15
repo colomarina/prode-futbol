@@ -70,6 +70,8 @@ export const usePredictions = (
     queryKey: queryKeys.predictions(tournamentId, roundNumber, userId),
     enabled: Boolean(userId) && Boolean(roundNumber),
     queryFn: async (): Promise<PredictionWithMatch[]> => {
+      // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
+      if (!userId || !roundNumber) throw new Error('Falta el usuario o la fecha')
       let query = supabase
         .from('predictions')
         .select(PREDICTION_WITH_MATCH)
@@ -115,6 +117,7 @@ export const usePredictions = (
    */
   const batchUpsertMutation = useMutation({
     mutationFn: async (predictionsData: PredictionUpsertInput[]) => {
+      if (!userId) throw new Error('No hay una sesión activa')
       const now = new Date().toISOString()
       const rows = predictionsData.map(
         ({ matchId, homePrediction, awayPrediction, qualifierPredictionId = null }) => ({

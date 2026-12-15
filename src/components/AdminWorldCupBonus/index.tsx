@@ -5,7 +5,7 @@ import Button from '../Common/Button'
 import FormField from '../Common/FormField'
 import SelectDropdown from '../Common/SelectDropdown'
 import TextInput from '../Common/TextInput'
-import Toast from '../Common/Toast'
+import Toast, { type ToastMessage } from '../Common/Toast'
 import LoadingState from '../Common/LoadingState'
 import ErrorMessage from '../Common/ErrorMessage'
 import TeamOption from '../Common/TeamOption'
@@ -15,27 +15,10 @@ import {
   FINAL_GOALS_OPTIONS,
   HAT_TRICK_OPTIONS,
   WORLD_CUP_BONUS_QUESTIONS,
+  toBonusValues,
+  type WorldCupBonusKey,
+  type WorldCupBonusValues,
 } from '../../constants/worldCupBonus'
-
-const toForm = source => ({
-  champion_team_id: source?.champion_team_id || '',
-  runner_up_team_id: source?.runner_up_team_id || '',
-  third_place_team_id: source?.third_place_team_id || '',
-  top_scorer_text: source?.top_scorer_text || '',
-  best_player_text: source?.best_player_text || '',
-  best_goalkeeper_text: source?.best_goalkeeper_text || '',
-  least_goals_conceded_team_id: source?.least_goals_conceded_team_id || '',
-  revelation_team_id: source?.revelation_team_id || '',
-  most_assists_text: source?.most_assists_text || '',
-  most_cards_team_id: source?.most_cards_team_id || '',
-  will_there_be_hat_trick:
-    source?.will_there_be_hat_trick === null || source?.will_there_be_hat_trick === undefined
-      ? null
-      : source.will_there_be_hat_trick,
-  argentina_stage: source?.argentina_stage || '',
-  final_goals: source?.final_goals ?? '',
-  best_debutant_team_id: source?.best_debutant_team_id || '',
-})
 
 export default function AdminWorldCupBonus() {
   const { activeTournament } = useTournament()
@@ -51,16 +34,16 @@ export default function AdminWorldCupBonus() {
     adminUpsertOfficialResults,
     adminRecalculateBonus,
     fetchData,
-  } = useWorldCupBonus(activeTournament?.id)
+  } = useWorldCupBonus(activeTournament?.id ?? null)
 
-  const [toast, setToast] = useState(null)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
   const [saving, setSaving] = useState(false)
   const [lockDate, setLockDate] = useState('')
   const [lockTime, setLockTime] = useState('18:00')
-  const [resultsForm, setResultsForm] = useState(toForm(officialResults))
+  const [resultsForm, setResultsForm] = useState(() => toBonusValues(officialResults))
 
   useEffect(() => {
-    setResultsForm(toForm(officialResults))
+    setResultsForm(toBonusValues(officialResults))
   }, [officialResults])
 
   useEffect(() => {
@@ -84,7 +67,7 @@ export default function AdminWorldCupBonus() {
 
   const isWorldCupTournament = activeTournament?.type === 'world_cup'
 
-  const setField = (key, value) => {
+  const setField = <K extends WorldCupBonusKey>(key: K, value: WorldCupBonusValues[K]) => {
     setResultsForm(prev => ({ ...prev, [key]: value }))
   }
 
@@ -298,9 +281,7 @@ export default function AdminWorldCupBonus() {
                     label={etiqueta}
                     items={FINAL_GOALS_OPTIONS}
                     selectedId={
-                      resultsForm[question.key] === '' || resultsForm[question.key] === null
-                        ? null
-                        : Number(resultsForm[question.key])
+                      resultsForm.final_goals === '' ? undefined : resultsForm.final_goals
                     }
                     onSelect={value => setField(question.key, value)}
                     valueKey="id"
@@ -313,11 +294,7 @@ export default function AdminWorldCupBonus() {
                   <SelectDropdown
                     label={etiqueta}
                     items={HAT_TRICK_OPTIONS}
-                    selectedId={
-                      resultsForm[question.key] === null || resultsForm[question.key] === undefined
-                        ? null
-                        : resultsForm[question.key]
-                    }
+                    selectedId={resultsForm.will_there_be_hat_trick ?? undefined}
                     onSelect={value => setField(question.key, value)}
                     valueKey="id"
                     placeholder="Seleccionar opcion"

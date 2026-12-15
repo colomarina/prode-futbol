@@ -47,7 +47,7 @@ const PointsSystemItem = ({ item }: { item: PointSystemEntry }) => {
               color: 'var(--color-text-secondary)',
             }}
           >
-            {item.rules.map(rule => (
+            {item.rules?.map(rule => (
               <div key={rule.condition}>
                 • {rule.condition}{' '}
                 <span

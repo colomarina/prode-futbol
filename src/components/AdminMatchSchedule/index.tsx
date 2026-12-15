@@ -9,7 +9,7 @@ import LoadingState from '../Common/LoadingState'
 import SelectDropdown from '../Common/SelectDropdown'
 import MatchupLogos from '../Common/MatchupLogos'
 import DateTimeInput from '../Common/DateTimeInput'
-import Toast from '../Common/Toast'
+import Toast, { type ToastMessage } from '../Common/Toast'
 import PageHeader from '../Common/PageHeader'
 import { useMatchesMeta } from '../../hooks/useMatchesMeta'
 import { getPreviousTime, hasScheduleChanged, toDatetimeLocalValue, toUtcIso } from './schedule'
@@ -19,10 +19,11 @@ export default function AdminMatchSchedule() {
   const { activeTournament } = useTournament()
   const { rounds, activeRound, loading: roundsLoading } = useRounds(activeTournament?.id)
   const { matchesMeta } = useMatchesMeta(activeTournament?.id)
-  const [selectedRound, setSelectedRound] = useState(null)
-  const [scheduleValues, setScheduleValues] = useState({})
+  const [selectedRound, setSelectedRound] = useState<number | null>(null)
+  /** Lo tipeado en cada input (`datetime-local`), por id de partido. */
+  const [scheduleValues, setScheduleValues] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
-  const [toast, setToast] = useState(null)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
 
   const {
     matches,
@@ -48,7 +49,7 @@ export default function AdminMatchSchedule() {
    */
   useEffect(() => {
     setScheduleValues(prev => {
-      const next = {}
+      const next: Record<string, string> = {}
       matches.forEach(match => {
         next[match.id] = toDatetimeLocalValue(match.match_date)
       })
@@ -65,7 +66,7 @@ export default function AdminMatchSchedule() {
     return matches.filter(match => hasScheduleChanged(match.match_date, scheduleValues[match.id]))
   }, [matches, scheduleValues])
 
-  const handleValueChange = useCallback((matchId, value) => {
+  const handleValueChange = useCallback((matchId: string, value: string) => {
     setScheduleValues(prev => ({
       ...prev,
       [matchId]: value,
@@ -78,12 +79,13 @@ export default function AdminMatchSchedule() {
       return
     }
 
-    const invalidValues = pendingChanges.some(match => {
-      const value = scheduleValues[match.id]
-      return !value || Number.isNaN(new Date(value).getTime())
+    // `toUtcIso` devuelve null justo cuando el horario no es válido.
+    const changes = pendingChanges.flatMap(match => {
+      const isoDate = toUtcIso(scheduleValues[match.id])
+      return isoDate ? [{ match, isoDate }] : []
     })
 
-    if (invalidValues) {
+    if (changes.length < pendingChanges.length) {
       setToast({ message: 'Alguno de los horarios ingresados no es válido', type: 'error' })
       return
     }
@@ -91,10 +93,7 @@ export default function AdminMatchSchedule() {
     setSaving(true)
 
     const results = await Promise.all(
-      pendingChanges.map(async match => {
-        const isoDate = toUtcIso(scheduleValues[match.id])
-        return updateMatch(match.id, { match_date: isoDate })
-      })
+      changes.map(({ match, isoDate }) => updateMatch(match.id, { match_date: isoDate }))
     )
 
     const successCount = results.filter(result => !result.error).length
@@ -135,8 +134,8 @@ export default function AdminMatchSchedule() {
         <SelectDropdown
           label="Fecha del torneo"
           items={rounds.map(round => ({ ...round, id: round.round_number }))}
-          selectedId={selectedRound ?? ''}
-          onSelect={value => setSelectedRound(Number(value))}
+          selectedId={selectedRound ?? undefined}
+          onSelect={setSelectedRound}
           placeholder="Seleccionar fecha..."
           valueKey="round_number"
           renderButton={round => <span>{getRoundDisplayName(round)}</span>}

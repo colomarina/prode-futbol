@@ -183,7 +183,10 @@ export function buildPreview({
       numberEditable: !found && firstPlayoffRound,
       existingId: found?.match.id ?? null,
       matchedBy: found?.matchedBy ?? null,
-      previousDate: kind === 'reschedule' || kind === 'locked' ? found!.match.match_date : null,
+      // `reschedule` y `locked` solo salen de un partido encontrado: el `found &&` es
+      // lo que ya garantiza `classify`, escrito para el compilador.
+      previousDate:
+        found && (kind === 'reschedule' || kind === 'locked') ? found.match.match_date : null,
       inferredAliases: found ? inferAliases(event, resolvedHome, resolvedAway, found.match) : [],
       warnings,
     }

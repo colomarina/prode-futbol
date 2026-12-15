@@ -39,7 +39,7 @@ const MatchPrediction = ({
   onValueChange,
 }: MatchPredictionProps) => {
   const { activeTournament, isReadOnly } = useTournament()
-  const awayInputRef = useRef(null)
+  const awayInputRef = useRef<HTMLInputElement>(null)
 
   const canPredict = !isReadOnly && canPredictMatchByTime(match.match_date)
 
@@ -99,7 +99,7 @@ const MatchPrediction = ({
   }, [qualifierToSync, match.id, onValueChange])
 
   const handleInputChange = useCallback(
-    (field, value) => {
+    (field: 'home' | 'away', value: string) => {
       if (!canPredict) return
 
       // Un solo dígito, o vacío para borrar.
@@ -116,7 +116,7 @@ const MatchPrediction = ({
   )
 
   const handleQualifierChange = useCallback(
-    teamId => {
+    (teamId: Uuid) => {
       if (!canPredict || qualifier.isLocked || !match.is_playoff) return
       onValueChange(match.id, 'qualifier', teamId)
     },

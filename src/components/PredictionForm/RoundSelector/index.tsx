@@ -20,13 +20,14 @@ export default function RoundSelector({
 }: {
   rounds: Round[]
   selectedRound: number | null
-  onSelect: (roundNumber: number | null) => void
+  /** Siempre una fecha de la lista: el desplegable no tiene opción vacía. */
+  onSelect: (roundNumber: number) => void
 }) {
   return (
-    <SelectDropdown
+    <SelectDropdown<Round, number>
       label="📅 Seleccioná una Fecha"
       items={rounds}
-      selectedId={selectedRound}
+      selectedId={selectedRound ?? undefined}
       onSelect={onSelect}
       valueKey="round_number"
       placeholder="Seleccionar fecha..."

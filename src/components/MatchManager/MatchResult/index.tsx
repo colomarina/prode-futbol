@@ -9,9 +9,25 @@ import {
 } from '../../PredictionForm/MatchPrediction/qualifier'
 import { formatMatchDateShort, formatMatchTime } from '../../../utils/matchDate'
 import { showsMatchNumber } from '../../../utils/matchNumber'
+import type { MatchWithTeams, TeamSummary } from '../../../types/domain'
 
-const MatchResult = ({ match, resultValues, onValueChange }) => {
-  const awayInputRef = useRef(null)
+/** Lo que el admin tiene tipeado de un partido. Todo string, como en el form. */
+export interface ResultInput {
+  home?: string
+  away?: string
+  qualifier?: string
+}
+
+export type ResultField = keyof ResultInput
+
+interface MatchResultProps {
+  match: MatchWithTeams
+  resultValues: Record<string, ResultInput | undefined>
+  onValueChange: (matchId: string, field: ResultField, value: string) => void
+}
+
+const MatchResult = ({ match, resultValues, onValueChange }: MatchResultProps) => {
+  const awayInputRef = useRef<HTMLInputElement>(null)
   const canEditResult = canLoadResult(match.match_date)
 
   // Verde cuando el resultado ya esta cargado, gris cuando todavia no se puede
@@ -19,7 +35,7 @@ const MatchResult = ({ match, resultValues, onValueChange }) => {
   const scoreTone = match.is_finished ? 'success' : !canEditResult ? 'muted' : 'primary'
 
   const handleInputChange = useCallback(
-    (field, value) => {
+    (field: ResultField, value: string) => {
       if (!canEditResult) return
 
       // Permitir vacío o solo un dígito (0-9)
@@ -63,7 +79,7 @@ const MatchResult = ({ match, resultValues, onValueChange }) => {
   }, [match, onValueChange, resultValues])
 
   const handleQualifierChange = useCallback(
-    qualifierTeamId => onValueChange(match.id, 'qualifier', qualifierTeamId),
+    (qualifierTeamId: string) => onValueChange(match.id, 'qualifier', qualifierTeamId),
     [match.id, onValueChange]
   )
 
@@ -198,7 +214,10 @@ const MatchResult = ({ match, resultValues, onValueChange }) => {
 
       {qualifier.shouldShowPicker && (
         <QualifierPicker
-          teams={[match.home_team, match.away_team]}
+          // Igual que en "Mis pronósticos": los equipos embebidos son nullables.
+          teams={[match.home_team, match.away_team].filter(
+            (team): team is TeamSummary => team !== null
+          )}
           selectedTeamId={qualifier.selectedTeamId}
           canPredict={canEditResult}
           onSelect={handleQualifierChange}

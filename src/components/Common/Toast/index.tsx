@@ -5,6 +5,12 @@ import styles from './Toast.module.css'
 /** Los cuatro tonos del aviso. Cada uno tiene su clase en el modulo CSS. */
 export type ToastType = 'success' | 'error' | 'warning' | 'info'
 
+/** Lo que guarda una pantalla para mostrar un aviso: `useState<ToastMessage | null>`. */
+export interface ToastMessage {
+  message: string
+  type: ToastType
+}
+
 interface ToastProps {
   message: string
   type?: ToastType

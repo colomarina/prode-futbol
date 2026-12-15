@@ -131,7 +131,7 @@ export default function PredictionForm() {
   )
 
   const handleRoundSelect = useCallback(
-    (roundNumber: number | null) => {
+    (roundNumber: number) => {
       selectRound(roundNumber)
       setPredictionValues({}) // Limpiar valores al cambiar de fecha
     },

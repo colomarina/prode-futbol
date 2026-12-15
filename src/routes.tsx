@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import {
   Navigate,
   Route,
@@ -17,7 +17,7 @@ import {
   INFO_SECTIONS,
   LEGACY_PROFILE_PATH,
   PROFILE_PATH,
-  getSectionPath,
+  requireSectionPath,
 } from './components/Navigation/pages-with-sections.config'
 
 const PredictionForm = lazy(() => import('./components/PredictionForm'))
@@ -34,7 +34,7 @@ const WorldCupPredictions = lazy(() => import('./components/WorldCupPredictions'
 const AdminWorldCupBonus = lazy(() => import('./components/AdminWorldCupBonus'))
 
 /** Envuelve cada vista: el chunk puede fallar y Suspense no captura errores. */
-const Page = ({ children }) => (
+const Page = ({ children }: { children: ReactNode }) => (
   <ErrorBoundary>
     <Suspense fallback={<LoadingState />}>{children}</Suspense>
   </ErrorBoundary>
@@ -60,7 +60,7 @@ const LegacyProfileRedirect = () => {
 }
 
 /** Las secciones mundialistas solo existen en el torneo del Mundial. */
-const MundialRoute = ({ children }) => {
+const MundialRoute = ({ children }: { children: ReactNode }) => {
   const { activeTournament } = useTournament()
   const homePath = useHomePath()
 
@@ -75,7 +75,7 @@ const MundialRoute = ({ children }) => {
  * Administración: además del rol, un torneo finalizado es de solo lectura para
  * todos. Es un guard de UI — la autorización real depende de RLS.
  */
-const AdminRoute = ({ children }) => {
+const AdminRoute = ({ children }: { children: ReactNode }) => {
   const { isAdmin } = useAuth()
   const { isReadOnly } = useTournament()
   const homePath = useHomePath()
@@ -129,7 +129,7 @@ const LeaderboardRoute = () => {
           const params = new URLSearchParams()
           if (roundNumber) params.set('fecha', String(roundNumber))
           if (userId) params.set('jugador', userId)
-          navigate(`${getSectionPath('all-predictions')}?${params.toString()}`)
+          navigate(`${requireSectionPath('all-predictions')}?${params.toString()}`)
         }}
       />
     </Page>
@@ -199,7 +199,10 @@ export default function AppRoutes() {
       />
       <Route path={LEGACY_PROFILE_PATH} element={<LegacyProfileRedirect />} />
 
-      <Route path="/admin" element={<Navigate to={getSectionPath('admin-matches')} replace />} />
+      <Route
+        path="/admin"
+        element={<Navigate to={requireSectionPath('admin-matches')} replace />}
+      />
       <Route
         path="/admin/partidos"
         element={

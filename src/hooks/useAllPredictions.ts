@@ -162,13 +162,15 @@ export function useAllPredictions({
   const matchPredictionsEnabled =
     viewMode === 'by-match' &&
     Boolean(selectedMatchId) &&
-    Boolean(selectedMatch) &&
-    hasMatchStarted(selectedMatch?.match_date)
+    selectedMatch != null &&
+    hasMatchStarted(selectedMatch.match_date)
 
   const matchPredictionsQuery = useQuery({
     queryKey: queryKeys.predictionsByMatch(tournamentId, selectedMatchId),
     enabled: matchPredictionsEnabled,
     queryFn: async (): Promise<PredictionsByKey> => {
+      // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
+      if (!selectedMatchId) throw new Error('No hay partido elegido')
       const { data, error } = await supabase
         .from('predictions')
         .select('*')

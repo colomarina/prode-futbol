@@ -31,9 +31,13 @@ type PartidoGuardable = Pick<Match, 'id' | 'match_date'>
 /** Del pronóstico guardado, solo los dos goles, para comparar contra lo tipeado. */
 type PronosticoGuardado = Pick<Prediction, 'home_prediction' | 'away_prediction'>
 
+/** Un pronóstico completo: los dos goles tipeados. */
+type CompletePredictionValues = MatchPredictionValues & { home: string; away: string }
+
 /** Un pronóstico está completo cuando tiene los dos goles. */
-const isComplete = (values: MatchPredictionValues | undefined): boolean =>
-  Boolean(values?.home && values?.away)
+const isComplete = (
+  values: MatchPredictionValues | undefined
+): values is CompletePredictionValues => Boolean(values?.home && values?.away)
 
 /**
  * Los pronósticos que se van a mandar: completos y de partidos todavía abiertos.
@@ -54,18 +58,19 @@ export const collectPredictionsToSave = ({
   matches: PartidoGuardable[]
   predictionValues: PredictionFormValues
 }): PredictionUpsertInput[] =>
-  matches
-    .filter(match => canPredictMatch(match.match_date) && isComplete(predictionValues[match.id]))
-    .map(match => {
-      const values = predictionValues[match.id]
+  matches.flatMap(match => {
+    const values = predictionValues[match.id]
+    if (!canPredictMatch(match.match_date) || !isComplete(values)) return []
 
-      return {
+    return [
+      {
         matchId: match.id,
         homePrediction: parseInt(values.home, 10),
         awayPrediction: parseInt(values.away, 10),
         qualifierPredictionId: values.qualifier || null,
-      }
-    })
+      },
+    ]
+  })
 
 /**
  * Los partidos donde el usuario cambió algo y el plazo venció antes de que

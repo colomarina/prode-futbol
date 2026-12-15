@@ -121,8 +121,12 @@ const SelectDropdown = <T extends object, TId = OptionId>({
 
   // Cerrar dropdown cuando se clickea afuera
   useEffect(() => {
-    const handleClickOutside = event => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        event.target instanceof Node &&
+        !containerRef.current.contains(event.target)
+      ) {
         cerrar()
       }
     }

@@ -66,7 +66,7 @@ export default function Sidebar({
   const handleOpen = () => setIsOpen(true)
   const handleClose = () => setIsOpen(false)
 
-  const handleSelectItem = async item => {
+  const handleSelectItem = async (item: MenuItem) => {
     if (item.type === 'change_tournament') {
       setActiveTournament(null)
       // A la raiz: sin torneo activo, App muestra el selector.

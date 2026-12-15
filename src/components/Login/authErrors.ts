@@ -22,7 +22,7 @@ const TRANSLATIONS = [
 
 export const GENERIC_AUTH_ERROR = 'Ocurrió un error. Intentá nuevamente.'
 
-export const toSpanishAuthError = error => {
+export const toSpanishAuthError = (error: { message?: string } | null | undefined) => {
   const rawMessage = (error?.message || '').toLowerCase()
   const match = TRANSLATIONS.find(([needle]) => rawMessage.includes(needle))
 

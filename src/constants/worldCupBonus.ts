@@ -1,4 +1,48 @@
-export const WORLD_CUP_BONUS_QUESTIONS = [
+import type { ArgentinaStage, Uuid, WorldCupPrediction } from '../types/domain'
+
+/** Las preguntas que se responden eligiendo una selección. */
+type TeamKey =
+  | 'champion_team_id'
+  | 'runner_up_team_id'
+  | 'third_place_team_id'
+  | 'least_goals_conceded_team_id'
+  | 'revelation_team_id'
+  | 'most_cards_team_id'
+  | 'best_debutant_team_id'
+
+/** Las preguntas de texto libre. */
+type TextKey = 'top_scorer_text' | 'best_player_text' | 'best_goalkeeper_text' | 'most_assists_text'
+
+/**
+ * Las 14 respuestas tal como las maneja el formulario. Sin responder es `''`, salvo
+ * el hat-trick, que es `null` porque `false` es una respuesta.
+ *
+ * Sirve para las dos pantallas: el pronóstico de un usuario y los resultados
+ * oficiales que carga el admin, que tienen las mismas columnas.
+ */
+export type WorldCupBonusValues = Record<TeamKey, Uuid | ''> &
+  Record<TextKey, string> & {
+    will_there_be_hat_trick: boolean | null
+    argentina_stage: ArgentinaStage | ''
+    final_goals: number | ''
+  }
+
+export type WorldCupBonusKey = keyof WorldCupBonusValues
+
+/**
+ * Una pregunta. Es una unión discriminada por `type` para que, adentro de
+ * `question.type === 'text'`, `values[question.key]` ya sea un `string`: cada
+ * tipo de pregunta va con su control y con su tipo de valor.
+ */
+export type WorldCupBonusQuestion = { label: string; points: number } & (
+  | { key: TeamKey; type: 'team' }
+  | { key: TextKey; type: 'text' }
+  | { key: 'will_there_be_hat_trick'; type: 'boolean' }
+  | { key: 'argentina_stage'; type: 'stage' }
+  | { key: 'final_goals'; type: 'number' }
+)
+
+export const WORLD_CUP_BONUS_QUESTIONS: WorldCupBonusQuestion[] = [
   { key: 'champion_team_id', label: 'Campeon del Mundial', points: 8, type: 'team' },
   { key: 'runner_up_team_id', label: 'Subcampeon', points: 5, type: 'team' },
   { key: 'third_place_team_id', label: 'Tercer puesto', points: 3, type: 'team' },
@@ -35,7 +79,7 @@ export const WORLD_CUP_BONUS_QUESTIONS = [
   },
 ]
 
-export const ARGENTINA_STAGE_OPTIONS = [
+export const ARGENTINA_STAGE_OPTIONS: { id: ArgentinaStage; label: string }[] = [
   { id: 'fase_de_grupos', label: 'Fase de grupos' },
   { id: 'dieciseisavos', label: 'Dieciseisavos' },
   { id: 'octavos', label: 'Octavos' },
@@ -60,7 +104,35 @@ export const DEBUTANT_TEAM_SLUGS = ['cabo-verde', 'curazao', 'jordania', 'uzbeki
 
 export const WORLD_CUP_BONUS_MAX_POINTS = 50
 
-const TEAM_COUNTRY_CODE_BY_SLUG = {
+/** La columna es `text` con CHECK: el tipo generado es `string`. */
+const isArgentinaStage = (value: string | null): value is ArgentinaStage =>
+  ARGENTINA_STAGE_OPTIONS.some(option => option.id === value)
+
+/**
+ * Lleva una fila guardada (pronóstico o resultados oficiales, o nada) a los valores
+ * del formulario. Estaba copiada igual en `WorldCupPredictions` y en
+ * `AdminWorldCupBonus`.
+ */
+export const toBonusValues = (
+  source: Pick<WorldCupPrediction, WorldCupBonusKey> | null | undefined
+): WorldCupBonusValues => ({
+  champion_team_id: source?.champion_team_id || '',
+  runner_up_team_id: source?.runner_up_team_id || '',
+  third_place_team_id: source?.third_place_team_id || '',
+  top_scorer_text: source?.top_scorer_text || '',
+  best_player_text: source?.best_player_text || '',
+  best_goalkeeper_text: source?.best_goalkeeper_text || '',
+  least_goals_conceded_team_id: source?.least_goals_conceded_team_id || '',
+  revelation_team_id: source?.revelation_team_id || '',
+  most_assists_text: source?.most_assists_text || '',
+  most_cards_team_id: source?.most_cards_team_id || '',
+  will_there_be_hat_trick: source?.will_there_be_hat_trick ?? null,
+  argentina_stage: source && isArgentinaStage(source.argentina_stage) ? source.argentina_stage : '',
+  final_goals: source?.final_goals ?? '',
+  best_debutant_team_id: source?.best_debutant_team_id || '',
+})
+
+const TEAM_COUNTRY_CODE_BY_SLUG: Record<string, string> = {
   mexico: 'mx',
   sudafrica: 'za',
   'corea-del-sur': 'kr',
@@ -111,9 +183,10 @@ const TEAM_COUNTRY_CODE_BY_SLUG = {
   panama: 'pa',
 }
 
-export const getTeamCountryCode = slug => TEAM_COUNTRY_CODE_BY_SLUG[slug] || null
+export const getTeamCountryCode = (slug: string | null | undefined) =>
+  (slug && TEAM_COUNTRY_CODE_BY_SLUG[slug]) || null
 
-export const getTeamFlagImageUrl = slug => {
+export const getTeamFlagImageUrl = (slug: string | null | undefined) => {
   const code = getTeamCountryCode(slug)
   if (!code) return null
   return `https://flagcdn.com/w40/${code}.png`

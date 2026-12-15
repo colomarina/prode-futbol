@@ -91,7 +91,7 @@ export const TournamentProvider = ({ children }: { children: ReactNode }) => {
   // Modo consulta: el torneo se puede navegar pero no admite ninguna escritura.
   // Se define por descarte (!== 'active') y no por igualdad contra 'finished' para que
   // cualquier estado que se agregue a futuro sea de solo lectura por defecto.
-  const isReadOnly = Boolean(activeTournament) && activeTournament.status !== 'active'
+  const isReadOnly = activeTournament !== null && activeTournament.status !== 'active'
 
   // Sin useMemo esto es un objeto nuevo en cada render del provider, y como lo
   // consumen ~15 componentes mas varios hooks, re-renderizaba el arbol entero.

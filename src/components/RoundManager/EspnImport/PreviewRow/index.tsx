@@ -34,7 +34,9 @@ const asSummary = (espn: EspnTeam): TeamSummary => ({
   id: espn.id,
   name: espn.name,
   slug: espn.id,
-  logo_url: null,
+  // Un equipo de ESPN sin alias todavía no tiene escudo nuestro. La columna es
+  // NOT NULL, así que va vacío: `TeamDisplay` dibuja el escudo solo si hay texto.
+  logo_url: '',
 })
 
 interface NumberOption {

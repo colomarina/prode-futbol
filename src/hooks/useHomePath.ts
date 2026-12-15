@@ -1,5 +1,5 @@
 import { useTournament } from '../contexts/TournamentContext'
-import { getSectionPath } from '../components/Navigation/pages-with-sections.config'
+import { requireSectionPath } from '../components/Navigation/pages-with-sections.config'
 
 /**
  * A dónde lleva la raíz de la app.
@@ -10,5 +10,5 @@ import { getSectionPath } from '../components/Navigation/pages-with-sections.con
  */
 export const useHomePath = (): string => {
   const { isReadOnly } = useTournament()
-  return isReadOnly ? getSectionPath('leaderboard') : getSectionPath('predictions')
+  return isReadOnly ? requireSectionPath('leaderboard') : requireSectionPath('predictions')
 }
