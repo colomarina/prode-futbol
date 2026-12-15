@@ -125,20 +125,8 @@ const MatchResult = ({ match, resultValues, onValueChange }) => {
       {/* Match Date and Time */}
       <div
         style={{
-          /*
-           * El unico valor del archivo que sigue siendo literal, y no porque falte un
-           * token: **no es espaciado**. Es la altura libre que hace falta para pasar por
-           * debajo de los dos badges absolutos de arriba (`top: var(--space-md)` mas su
-           * alto), asi que sale de la geometria de esos badges y no de una escala.
-           * `--space-2xl` (32px) los pisa.
-           *
-           * Y es una duplicacion: `MatchHeader.module.css` tiene el mismo `36px` en
-           * `.meta` por el mismo motivo, porque las dos tarjetas implementan por su
-           * cuenta el patron "badge absoluto arriba + contenido corrido". Se va cuando
-           * `MatchResult` use `MatchHeader`, que es el refactor mas grande que este
-           * archivo ya tiene anotado.
-           */
-          marginTop: '36px',
+          // El mismo hueco que `.meta` de `MatchHeader`: pasa por debajo de los badges.
+          marginTop: 'var(--match-badge-offset)',
           marginBottom: 'var(--space-lg)',
           textAlign: 'center',
         }}

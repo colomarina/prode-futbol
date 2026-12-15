@@ -62,7 +62,7 @@
 }
 
 .meta {
-  margin-top: 36px;
+  margin-top: var(--match-badge-offset);
   margin-bottom: var(--space-lg);
   text-align: center;
 }

@@ -3,6 +3,7 @@ import Tippy from '@tippyjs/react'
 import type { TippyProps } from '@tippyjs/react'
 import 'tippy.js/dist/tippy.css'
 import '../../../styles/tippy-theme.css'
+import styles from './InfoButton.module.css'
 
 /** Los cuatro tonos del globito, con su color y su icono. */
 export type InfoButtonType = 'info' | 'error' | 'warning' | 'success'
@@ -62,6 +63,7 @@ const InfoButton = ({
       <button
         type="button"
         aria-label={ariaLabel}
+        className={styles.button}
         style={{
           padding: 'var(--space-xs) var(--space-md)',
           borderRadius: 'var(--radius-lg)',
