@@ -31,6 +31,8 @@ export const useMatchesMeta = (tournamentId: Uuid | null = null) => {
     queryKey: queryKeys.matchesMeta(tournamentId),
     enabled,
     queryFn: async (): Promise<MatchMeta[]> => {
+      // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
+      if (!tournamentId) throw new Error('No hay torneo activo')
       const { data: matches, error: matchesError } = await supabase
         .from('matches')
         .select('id, round_number, match_date, is_finished, is_playoff, external_id')

@@ -1033,7 +1033,11 @@ export type Database = {
         Returns: Json
       }
       admin_set_world_cup_lock: {
-        Args: { p_enabled: boolean; p_lock_at: string; p_tournament_id: string }
+        Args: {
+          p_enabled: boolean
+          p_lock_at?: string
+          p_tournament_id: string
+        }
         Returns: undefined
       }
       admin_sync_round: {
@@ -1048,21 +1052,21 @@ export type Database = {
       }
       admin_upsert_world_cup_official_results: {
         Args: {
-          p_argentina_stage: string
-          p_best_debutant_team_id: string
-          p_best_goalkeeper_text: string
-          p_best_player_text: string
-          p_champion_team_id: string
-          p_final_goals: number
-          p_least_goals_conceded_team_id: string
-          p_most_assists_text: string
-          p_most_cards_team_id: string
-          p_revelation_team_id: string
-          p_runner_up_team_id: string
-          p_third_place_team_id: string
-          p_top_scorer_text: string
+          p_argentina_stage?: string
+          p_best_debutant_team_id?: string
+          p_best_goalkeeper_text?: string
+          p_best_player_text?: string
+          p_champion_team_id?: string
+          p_final_goals?: number
+          p_least_goals_conceded_team_id?: string
+          p_most_assists_text?: string
+          p_most_cards_team_id?: string
+          p_revelation_team_id?: string
+          p_runner_up_team_id?: string
+          p_third_place_team_id?: string
+          p_top_scorer_text?: string
           p_tournament_id: string
-          p_will_there_be_hat_trick: boolean
+          p_will_there_be_hat_trick?: boolean
         }
         Returns: {
           argentina_stage: string | null
@@ -1294,21 +1298,21 @@ export type Database = {
       }
       upsert_world_cup_prediction: {
         Args: {
-          p_argentina_stage: string
-          p_best_debutant_team_id: string
-          p_best_goalkeeper_text: string
-          p_best_player_text: string
-          p_champion_team_id: string
-          p_final_goals: number
-          p_least_goals_conceded_team_id: string
-          p_most_assists_text: string
-          p_most_cards_team_id: string
-          p_revelation_team_id: string
-          p_runner_up_team_id: string
-          p_third_place_team_id: string
-          p_top_scorer_text: string
+          p_argentina_stage?: string
+          p_best_debutant_team_id?: string
+          p_best_goalkeeper_text?: string
+          p_best_player_text?: string
+          p_champion_team_id?: string
+          p_final_goals?: number
+          p_least_goals_conceded_team_id?: string
+          p_most_assists_text?: string
+          p_most_cards_team_id?: string
+          p_revelation_team_id?: string
+          p_runner_up_team_id?: string
+          p_third_place_team_id?: string
+          p_top_scorer_text?: string
           p_tournament_id: string
-          p_will_there_be_hat_trick: boolean
+          p_will_there_be_hat_trick?: boolean
         }
         Returns: {
           argentina_stage: string | null

@@ -1,8 +1,6 @@
 {
-  // Migracion gradual: `allowJs` deja convivir .js/.jsx con .ts/.tsx, y `checkJs`
-  // en false hace que los archivos que todavia no se migraron no reporten nada.
-  // `strict` arranca apagado a proposito: se sube a true cuando no queden .jsx
-  // sin migrar, porque encenderlo ahora inundaria de errores codigo sin anotar.
+  // `allowJs` queda por los tests, que siguen en .js/.jsx; `checkJs` en false hace
+  // que no se chequeen. Los dos se van cuando los tests pasen a TypeScript.
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
@@ -18,22 +16,10 @@
     "allowJs": true,
     "checkJs": false,
 
-    // `strict` es un paraguas de ocho flags. Cinco ya están prendidas: dan cero
-    // errores, así que no pueden volver atrás. Las otras tres son la deuda que
-    // falta, medida el 14/12:
-    //
-    //   strictNullChecks             126 errores
-    //   noImplicitAny                 82
-    //   strictPropertyInitialization   0 propios, pero exige strictNullChecks
-    //
-    // Conviene ir flag por flag y no prender `strict: true` de una.
-    "strict": false,
-    "strictFunctionTypes": true,
-    "strictBindCallApply": true,
-    "noImplicitThis": true,
-    "alwaysStrict": true,
-    // Prendida en diciembre: los `catch` pasan el error por `utils/toMutationError`.
-    "useUnknownInCatchVariables": true,
+    // `strict` completo desde el 15/12. Se prendió flag por flag: no apagar
+    // ninguna para hacer pasar un archivo. Un `!` para callar al compilador va con
+    // el motivo escrito al lado; lo normal es una guarda o un `?? null`.
+    "strict": true,
 
     // El build lo hace SWC, que borra los tipos sin chequearlos: `tsc` corre solo
     // para verificar (`pnpm typecheck`), nunca para emitir.

@@ -160,12 +160,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const nextProfile: TablesUpdate<'profiles'> = {}
 
-        if (Object.prototype.hasOwnProperty.call(profileUpdates, 'username')) {
-          nextProfile.username = profileUpdates.username.trim()
+        // Antes se miraba si la clave estaba (`hasOwnProperty`): una clave presente
+        // pero `undefined` rompía en el `.trim()`. Lo que importa es que haya texto.
+        const { username, full_name: fullName } = profileUpdates
+
+        if (typeof username === 'string') {
+          nextProfile.username = username.trim()
         }
 
-        if (Object.prototype.hasOwnProperty.call(profileUpdates, 'full_name')) {
-          const normalizedFullName = profileUpdates.full_name.trim()
+        if (typeof fullName === 'string') {
+          const normalizedFullName = fullName.trim()
           nextProfile.full_name = normalizedFullName || null
         }
 

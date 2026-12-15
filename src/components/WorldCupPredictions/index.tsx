@@ -6,7 +6,7 @@ import Button from '../Common/Button'
 import SelectDropdown from '../Common/SelectDropdown'
 import TextInput from '../Common/TextInput'
 import FormField from '../Common/FormField'
-import Toast from '../Common/Toast'
+import Toast, { type ToastMessage } from '../Common/Toast'
 import LoadingState from '../Common/LoadingState'
 import TeamOption from '../Common/TeamOption'
 import EmptyState from '../Common/EmptyState'
@@ -18,39 +18,23 @@ import {
   HAT_TRICK_OPTIONS,
   WORLD_CUP_BONUS_MAX_POINTS,
   WORLD_CUP_BONUS_QUESTIONS,
+  toBonusValues,
+  type WorldCupBonusKey,
+  type WorldCupBonusQuestion,
+  type WorldCupBonusValues,
 } from '../../constants/worldCupBonus'
-
-const buildInitialValues = source => ({
-  champion_team_id: source?.champion_team_id || '',
-  runner_up_team_id: source?.runner_up_team_id || '',
-  third_place_team_id: source?.third_place_team_id || '',
-  top_scorer_text: source?.top_scorer_text || '',
-  best_player_text: source?.best_player_text || '',
-  best_goalkeeper_text: source?.best_goalkeeper_text || '',
-  least_goals_conceded_team_id: source?.least_goals_conceded_team_id || '',
-  revelation_team_id: source?.revelation_team_id || '',
-  most_assists_text: source?.most_assists_text || '',
-  most_cards_team_id: source?.most_cards_team_id || '',
-  will_there_be_hat_trick:
-    source?.will_there_be_hat_trick === null || source?.will_there_be_hat_trick === undefined
-      ? null
-      : source.will_there_be_hat_trick,
-  argentina_stage: source?.argentina_stage || '',
-  final_goals: source?.final_goals ?? '',
-  best_debutant_team_id: source?.best_debutant_team_id || '',
-})
 
 export default function WorldCupPredictions() {
   const { activeTournament, isReadOnly } = useTournament()
   const { config, teams, prediction, bonusScore, loading, error, upsertPrediction, fetchData } =
-    useWorldCupBonus(activeTournament?.id)
+    useWorldCupBonus(activeTournament?.id ?? null)
 
-  const [toast, setToast] = useState(null)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
   const [saving, setSaving] = useState(false)
-  const [form, setForm] = useState(buildInitialValues(prediction))
+  const [form, setForm] = useState(() => toBonusValues(prediction))
 
   useEffect(() => {
-    setForm(buildInitialValues(prediction))
+    setForm(toBonusValues(prediction))
   }, [prediction])
 
   const isWorldCupTournament = activeTournament?.type === 'world_cup'
@@ -60,7 +44,7 @@ export default function WorldCupPredictions() {
     isReadOnly || config?.is_locked || (config?.lock_at && new Date() >= new Date(config.lock_at))
   )
 
-  const isQuestionAnswered = question => {
+  const isQuestionAnswered = (question: WorldCupBonusQuestion) => {
     const value = form[question.key]
     if (question.type === 'boolean') return typeof value === 'boolean'
     if (question.type === 'text') return Boolean(String(value || '').trim())
@@ -73,7 +57,7 @@ export default function WorldCupPredictions() {
   const hasAnyAnswer = completedCount > 0
   const debutantTeams = teams.filter(team => DEBUTANT_TEAM_SLUGS.includes(team.slug))
 
-  const updateField = (key, value) => {
+  const updateField = <K extends WorldCupBonusKey>(key: K, value: WorldCupBonusValues[K]) => {
     setForm(prev => ({ ...prev, [key]: value }))
   }
 
@@ -253,11 +237,7 @@ export default function WorldCupPredictions() {
                     <SelectDropdown
                       label={etiqueta}
                       items={FINAL_GOALS_OPTIONS}
-                      selectedId={
-                        form[question.key] === '' || form[question.key] === null
-                          ? null
-                          : Number(form[question.key])
-                      }
+                      selectedId={form.final_goals === '' ? undefined : form.final_goals}
                       onSelect={value => updateField(question.key, value)}
                       valueKey="id"
                       placeholder="Seleccionar goles (0 a 10)"
@@ -271,11 +251,7 @@ export default function WorldCupPredictions() {
                     <SelectDropdown
                       label={etiqueta}
                       items={HAT_TRICK_OPTIONS}
-                      selectedId={
-                        form[question.key] === null || form[question.key] === undefined
-                          ? null
-                          : form[question.key]
-                      }
+                      selectedId={form.will_there_be_hat_trick ?? undefined}
                       onSelect={value => updateField(question.key, value)}
                       valueKey="id"
                       placeholder="Seleccionar opcion"

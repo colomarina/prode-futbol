@@ -49,7 +49,13 @@ export const AUTH_VIEWS = {
   },
 }
 
-export const getAuthView = view => AUTH_VIEWS[view] ?? AUTH_VIEWS.login
+export type AuthView = keyof typeof AUTH_VIEWS
+
+const isAuthView = (view: string): view is AuthView => Object.hasOwn(AUTH_VIEWS, view)
+
+/** La configuración de una vista; una desconocida cae en la de ingresar. */
+export const getAuthView = (view: string) =>
+  isAuthView(view) ? AUTH_VIEWS[view] : AUTH_VIEWS.login
 
 export const EMPTY_FIELD_ERRORS = {
   username: '',
@@ -111,16 +117,16 @@ export const validateAuthForm = (
 }
 
 /** Si un mapa de errores tiene alguno. */
-export const hasErrors = errors => Object.values(errors).some(Boolean)
+export const hasErrors = (errors: AuthFieldErrors) => Object.values(errors).some(Boolean)
 
 /** El texto del botón principal según la vista y si está esperando respuesta. */
-export const getActionLabel = (view, isLoading) => {
+export const getActionLabel = (view: string, isLoading: boolean) => {
   const config = getAuthView(view)
   return isLoading ? config.loadingAction : config.action
 }
 
 /** Segundos restantes como `mm:ss`. */
-export const formatCountdown = totalSeconds => {
+export const formatCountdown = (totalSeconds: number) => {
   const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, '0')
   const seconds = String(totalSeconds % 60).padStart(2, '0')
   return `${minutes}:${seconds}`

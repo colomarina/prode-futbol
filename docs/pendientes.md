@@ -33,7 +33,7 @@ Nada de esta lista bloquea nada. Cada punto dice qué es y si conviene hacerlo.
 | 2 | [Importador de ESPN: limitaciones conocidas](#2-importador-de-espn-limitaciones-conocidas) | limitación | nulo: validado en producción |
 | 3 | [Esquema: lo que queda](#3-esquema-lo-que-queda) | SQL | nulo: prolijidad |
 | 4 | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas) | producto | nulo: queda solo `/admin/mundial` |
-| 5 | [Deuda de TypeScript y tests](#5-deuda-de-typescript-y-tests) | código | nulo: no cambia comportamiento |
+| 5 | [Tests a TypeScript y hooks sin scope](#5-tests-a-typescript-y-hooks-sin-scope) | código | bajo: ver la rama sin torneo |
 | 6 | [Bancos de prueba](#6-bancos-de-prueba) | referencia | nulo |
 
 ---
@@ -108,6 +108,8 @@ Queda:
   `round_finances` y sus funciones) **se deja a propósito**: tiene datos reales (97 pagos, 142
   registros por fecha y 10 finanzas al 14/12) y ninguna pantalla la usa. Si algún día se retoma
   la feature, ojo: `round_payments` no tiene `tournament_id`.
+- **La vista `general_leaderboard` ya no la usa nadie** (15/12): `useLeaderboard` la leía solo
+  sin torneo activo, y esa rama se borró al prender `strict`. Se puede borrar con una migración.
 - **Reducir `docs/supabase-schema.md`** a lo que el generador no cubre. RLS y triggers ya
   están volcados (14/12); lo que sobra son las tablas, que repite `types/database.ts`.
 
@@ -130,31 +132,34 @@ Queda:
 - **`/admin/mundial` nunca se abrió después de la fase 8**: `AdminRoute` exige torneo no
   finalizado y el único Mundial está `finished`. Se prueba con el próximo Mundial activo.
 
-## 5. Deuda de TypeScript y tests
+## 5. Tests a TypeScript y hooks sin scope
 
-No cambia comportamiento ni aspecto. Se hace cuando haya ganas.
+**`strict` está prendido entero desde el 15/12** (PR B): eran 126 errores de `strictNullChecks`
+y 82 de `noImplicitAny`. Cómo se resolvió está en `CLAUDE.md`, "TypeScript". Los argumentos
+del bonus del Mundial se arreglaron en la base, con `default null`
+(`supabase/migrations/…_bonus_mundial_args_nullables.sql`).
 
-**`strict`, medido el 14/12** con `tsc --noEmit --<flag>`:
+**El test intermitente era `lib/supabase.test.js`**: la primera carga de
+`@supabase/supabase-js` (~3,5 s) caía adentro del primer test y bajo carga pasaba los 5 s de
+timeout. Se precarga en un `beforeAll`. En 10 corridas seguidas las dos fallas que hubo fueron
+por sobrecarga de la máquina (workers que no arrancaban), no por un test.
 
-| Flag | Errores |
-| --- | --- |
-| `strictPropertyInitialization` | 0 propios (exige `strictNullChecks`: se prende junto con ella) |
-| `noImplicitAny` | 82 (eran 100) |
-| `strictNullChecks` | 126 |
+Después, ya con eso arreglado, `Playoffs.test.jsx` ("al cambiar de torneo vuelve a abrir en la
+ronda en curso") falló una vez en la suite completa y pasó en las 5 corridas siguientes. Es
+sincrónico, así que lo único que lo corta es el timeout; el mensaje no quedó guardado. Si
+vuelve, correr con `--reporter=verbose > log` y mirar el error antes de tocarlo: acotar sus
+`getByRole` a la `tablist` se probó y no lo hace más rápido (~300 ms igual).
 
-`useUnknownInCatchVariables` se prendió el 14/12 (los `catch` pasan por `utils/toMutationError`).
-`noImplicitAny` y `strictNullChecks` bajan solas al tocar archivos por otra razón. Una parte de los de
-`strictNullChecks` son los argumentos de las RPC del bonus del Mundial declarados no nullables:
-se arreglan en la base, no peleándolos desde TypeScript.
+Queda:
 
-**Test intermitente**: el 14/12 una corrida local de `pnpm test` dio 1 falla y las dos
-siguientes (y el CI) pasaron los 672. No se llegó a ver cuál era. Si vuelve a pasar, correr con
-`--reporter=verbose` y anotar el nombre: lo más probable es un `waitFor` con timeout justo bajo
-carga.
-
-**Tests:** los 76 archivos siguen en `.js`. Migrarlos es trabajo de fixtures (un fixture parcial
-falla por propiedades faltantes), así que va junto con `strictNullChecks`, con factories que
-armen objetos completos.
+- **Tests a TypeScript** (PR C): los 76 archivos siguen en `.js`. Migrarlos es trabajo de
+  fixtures (un fixture parcial falla por propiedades faltantes), con factories que armen
+  objetos completos. Con eso se van `allowJs` y `checkJs`.
+- **Tres hooks filtran por torneo solo si hay torneo**: `useMatches`, `usePredictions` y
+  `usePersonalStats` hacen `if (tournamentId) query = query.eq(...)`, así que sin torneo
+  consultan sin scope, que es lo que `CLAUDE.md` prohíbe. Desde la UI no se llega (siempre hay
+  torneo activo). Es el mismo arreglo que se le hizo a `useLeaderboard`: exigir el torneo en
+  `enabled` y borrar la rama.
 
 ## 6. Bancos de prueba
 

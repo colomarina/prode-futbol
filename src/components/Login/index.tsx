@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useTournament } from '../../contexts/TournamentContext'
 import { useResetCooldown } from '../../hooks/useResetCooldown'
@@ -7,8 +7,10 @@ import Button from '../Common/Button'
 import FormField from '../Common/FormField'
 import PasswordInput from '../Common/PasswordInput'
 import TextInput from '../Common/TextInput'
-import Toast from '../Common/Toast'
+import type { ButtonVariant } from '../Common/Button'
+import Toast, { type ToastMessage } from '../Common/Toast'
 import { PROFILE_PATH } from '../Navigation/pages-with-sections.config'
+import { toMutationError } from '../../utils/toMutationError'
 import { toSpanishAuthError } from './authErrors'
 import {
   getAuthView,
@@ -18,11 +20,20 @@ import {
   formatCountdown,
   EMPTY_FIELD_ERRORS,
   MIN_PASSWORD_LENGTH,
+  type AuthView,
+  type AuthFieldErrors,
 } from './authViews'
 import styles from './Login.module.css'
 
+interface Switcher {
+  to: AuthView
+  label: string
+  variant: ButtonVariant
+  fullWidth?: boolean
+}
+
 /** Los botones para cambiar de vista, por vista. */
-const SWITCHERS = {
+const SWITCHERS: Record<AuthView, Switcher[]> = {
   login: [
     { to: 'signup', label: '¿No tenés cuenta? Registrate', variant: 'outline', fullWidth: true },
     { to: 'reset', label: '¿Olvidaste tu contraseña?', variant: 'link' },
@@ -43,11 +54,11 @@ const SWITCHERS = {
  * pedidos a `useResetCooldown`. Los tres tienen tests.
  */
 export default function Login() {
-  const [view, setView] = useState('login')
+  const [view, setView] = useState<AuthView>('login')
   const [values, setValues] = useState({ email: '', password: '', username: '', fullName: '' })
   const [fieldErrors, setFieldErrors] = useState(EMPTY_FIELD_ERRORS)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [toast, setToast] = useState(null)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
 
   const { signIn, signUp, resetPassword } = useAuth()
   const { activeTournament } = useTournament()
@@ -63,12 +74,12 @@ export default function Login() {
   }, [view])
 
   /** Actualiza un campo y borra su error, si tenía. */
-  const setField = (name, value) => {
+  const setField = (name: keyof typeof values & keyof AuthFieldErrors, value: string) => {
     setValues(prev => ({ ...prev, [name]: value }))
     setFieldErrors(prev => (prev[name] ? { ...prev, [name]: '' } : prev))
   }
 
-  const handleSubmit = async event => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     const errors = validateAuthForm(view, values)
@@ -117,7 +128,7 @@ export default function Login() {
         startCooldown()
       }
     } catch (error) {
-      const message = toSpanishAuthError(error)
+      const message = toSpanishAuthError(toMutationError(error))
       // En login el error es del par email/contraseña y se muestra bajo la
       // contraseña; en las otras vistas no hay un campo al que atribuirlo.
       const field = view === 'login' ? 'password' : isResetView ? 'email' : 'general'

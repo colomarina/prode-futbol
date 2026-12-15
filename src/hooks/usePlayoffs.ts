@@ -106,6 +106,8 @@ export function usePlayoffs(tournamentId: Uuid | null = null) {
     queryKey: queryKeys.playoffPredictions(tournamentId, user?.id),
     enabled: Boolean(user?.id) && playoffMatchIds.length > 0,
     queryFn: async (): Promise<PlayoffPrediction[]> => {
+      // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
+      if (!user) throw new Error('No hay una sesión activa')
       const { data, error } = await supabase
         .from('predictions')
         .select('match_id, home_prediction, away_prediction, points, qualifier_prediction_id')

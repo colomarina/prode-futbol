@@ -3,14 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { queryKeys } from '../lib/queryKeys'
 import { useAuth } from '../contexts/AuthContext'
-import type {
-  ArgentinaStage,
-  Fn,
-  Tables,
-  TeamSummary,
-  Uuid,
-  WorldCupPrediction,
-} from '../types/domain'
+import type { Fn, Tables, TeamSummary, Uuid, WorldCupPrediction } from '../types/domain'
+import type { WorldCupBonusValues } from '../constants/worldCupBonus'
 import type { MutationError } from './types'
 
 /**
@@ -35,30 +29,6 @@ import type { MutationError } from './types'
  */
 
 /**
- * Las 14 respuestas tal como las maneja el formulario, sin el prefijo `p_`.
- *
- * Es el mismo conjunto que la fila de `world_cup_predictions` menos las columnas de
- * auditoría, y sirve para las dos cosas: el pronóstico de un usuario y los
- * resultados oficiales que carga el admin.
- */
-export type WorldCupBonusValues = Partial<{
-  champion_team_id: Uuid | ''
-  runner_up_team_id: Uuid | ''
-  third_place_team_id: Uuid | ''
-  top_scorer_text: string
-  best_player_text: string
-  best_goalkeeper_text: string
-  least_goals_conceded_team_id: Uuid | ''
-  revelation_team_id: Uuid | ''
-  most_assists_text: string
-  most_cards_team_id: Uuid | ''
-  will_there_be_hat_trick: boolean | null
-  argentina_stage: ArgentinaStage | ''
-  final_goals: number | ''
-  best_debutant_team_id: Uuid | ''
-}>
-
-/**
  * Mapea los 14 campos del formulario a los parámetros de las RPC.
  *
  * Las dos RPC que lo reciben —`upsert_world_cup_prediction` y
@@ -67,31 +37,32 @@ export type WorldCupBonusValues = Partial<{
  * casualidad. El tipo sale del esquema generado, así que si una de las dos cambia
  * su firma, esto deja de compilar.
  *
- * Ojo con una imprecisión del esquema: los argumentos figuran como `string` no
- * nullable, pero acá se mandan `null` para las preguntas sin responder. En SQL eso
- * se acepta (la columna es `text`); el tipo generado es más estricto que la función
- * real, y cuando se prenda `strict` va a haber que resolverlo (probablemente
- * declarando los parámetros con `default null` en la base).
+ * Una pregunta sin responder **se omite** (`undefined`) en vez de mandarse como
+ * `null`. Las dos RPC declaran las 14 respuestas con `default null`
+ * (`supabase/migrations/…_bonus_mundial_args_nullables.sql`): `JSON.stringify` saca
+ * la clave, PostgREST no la manda y Postgres guarda el default, o sea `null`. Es
+ * lo único que el tipo generado puede expresar: no sabe de argumentos nullables,
+ * solo de opcionales.
  */
 const toRpcParams = (
-  tournamentId: Uuid | null,
+  tournamentId: Uuid,
   values: WorldCupBonusValues
 ): Fn<'upsert_world_cup_prediction'>['Args'] => ({
   p_tournament_id: tournamentId,
-  p_champion_team_id: values.champion_team_id || null,
-  p_runner_up_team_id: values.runner_up_team_id || null,
-  p_third_place_team_id: values.third_place_team_id || null,
-  p_top_scorer_text: values.top_scorer_text || null,
-  p_best_player_text: values.best_player_text || null,
-  p_best_goalkeeper_text: values.best_goalkeeper_text || null,
-  p_least_goals_conceded_team_id: values.least_goals_conceded_team_id || null,
-  p_revelation_team_id: values.revelation_team_id || null,
-  p_most_assists_text: values.most_assists_text || null,
-  p_most_cards_team_id: values.most_cards_team_id || null,
-  p_will_there_be_hat_trick: values.will_there_be_hat_trick,
-  p_argentina_stage: values.argentina_stage || null,
-  p_final_goals: values.final_goals === '' ? null : values.final_goals,
-  p_best_debutant_team_id: values.best_debutant_team_id || null,
+  p_champion_team_id: values.champion_team_id || undefined,
+  p_runner_up_team_id: values.runner_up_team_id || undefined,
+  p_third_place_team_id: values.third_place_team_id || undefined,
+  p_top_scorer_text: values.top_scorer_text || undefined,
+  p_best_player_text: values.best_player_text || undefined,
+  p_best_goalkeeper_text: values.best_goalkeeper_text || undefined,
+  p_least_goals_conceded_team_id: values.least_goals_conceded_team_id || undefined,
+  p_revelation_team_id: values.revelation_team_id || undefined,
+  p_most_assists_text: values.most_assists_text || undefined,
+  p_most_cards_team_id: values.most_cards_team_id || undefined,
+  p_will_there_be_hat_trick: values.will_there_be_hat_trick ?? undefined,
+  p_argentina_stage: values.argentina_stage || undefined,
+  p_final_goals: values.final_goals === '' ? undefined : values.final_goals,
+  p_best_debutant_team_id: values.best_debutant_team_id || undefined,
 })
 
 /** Todo lo que la pantalla del bonus necesita, en una sola query. */
@@ -131,6 +102,8 @@ export const useWorldCupBonus = (tournamentId: Uuid | null) => {
     queryKey: queryKeys.worldCupBonus(tournamentId, userId),
     enabled: Boolean(tournamentId),
     queryFn: async (): Promise<WorldCupBonusData> => {
+      // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
+      if (!tournamentId) throw new Error('No hay torneo activo')
       /**
        * Las seis consultas van en un solo `Promise.all`, y las dos que dependen del
        * usuario entran como `null` cuando no hay sesión.
@@ -209,13 +182,20 @@ export const useWorldCupBonus = (tournamentId: Uuid | null) => {
     [queryClient, tournamentId, userId]
   )
 
+  /**
+   * Llama a una RPC del bonus. Los parámetros llegan como una función del torneo
+   * para que el chequeo de "hay torneo" esté en un solo lugar y no en las cinco
+   * acciones: todas lo necesitan y ninguna tiene sentido sin él.
+   */
   const runRpc = useCallback(
     async <N extends WorldCupRpcName>(
       name: N,
-      params: Fn<N>['Args'],
+      buildParams: (tournamentId: Uuid) => Fn<N>['Args'],
       { alsoInvalidateLeaderboard = false }: { alsoInvalidateLeaderboard?: boolean } = {}
     ): Promise<{ data: unknown; error: MutationError | null }> => {
-      const { data: rpcData, error: rpcError } = await supabase.rpc(name, params)
+      if (!tournamentId) return { data: null, error: new Error('No hay torneo activo') }
+
+      const { data: rpcData, error: rpcError } = await supabase.rpc(name, buildParams(tournamentId))
 
       if (rpcError) return { data: null, error: rpcError }
 
@@ -235,41 +215,40 @@ export const useWorldCupBonus = (tournamentId: Uuid | null) => {
 
   const upsertPrediction = useCallback(
     (values: WorldCupBonusValues) =>
-      runRpc('upsert_world_cup_prediction', toRpcParams(tournamentId, values)),
-    [runRpc, tournamentId]
+      runRpc('upsert_world_cup_prediction', id => toRpcParams(id, values)),
+    [runRpc]
   )
 
   const adminSetLock = useCallback(
-    ({ enabled, lockAt }: { enabled: boolean; lockAt: string }) =>
-      runRpc('admin_set_world_cup_lock', {
-        p_tournament_id: tournamentId,
+    ({ enabled, lockAt }: { enabled: boolean; lockAt: string | null }) =>
+      runRpc('admin_set_world_cup_lock', id => ({
+        p_tournament_id: id,
         p_enabled: enabled,
-        p_lock_at: lockAt,
-      }),
-    [runRpc, tournamentId]
+        // Sin fecha se omite y la RPC guarda su default, `null`.
+        p_lock_at: lockAt ?? undefined,
+      })),
+    [runRpc]
   )
 
   const adminForceLock = useCallback(
-    () => runRpc('admin_lock_world_cup_predictions', { p_tournament_id: tournamentId }),
-    [runRpc, tournamentId]
+    () => runRpc('admin_lock_world_cup_predictions', id => ({ p_tournament_id: id })),
+    [runRpc]
   )
 
   const adminUpsertOfficialResults = useCallback(
     (values: WorldCupBonusValues) =>
-      runRpc('admin_upsert_world_cup_official_results', toRpcParams(tournamentId, values), {
+      runRpc('admin_upsert_world_cup_official_results', id => toRpcParams(id, values), {
         alsoInvalidateLeaderboard: true,
       }),
-    [runRpc, tournamentId]
+    [runRpc]
   )
 
   const adminRecalculateBonus = useCallback(
     () =>
-      runRpc(
-        'recalculate_world_cup_bonus',
-        { p_tournament_id: tournamentId },
-        { alsoInvalidateLeaderboard: true }
-      ),
-    [runRpc, tournamentId]
+      runRpc('recalculate_world_cup_bonus', id => ({ p_tournament_id: id }), {
+        alsoInvalidateLeaderboard: true,
+      }),
+    [runRpc]
   )
 
   const resolved = data ?? EMPTY_DATA

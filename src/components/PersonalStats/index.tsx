@@ -20,7 +20,10 @@ export default function PersonalStats() {
   const { user } = useAuth()
   const { activeTournament } = useTournament()
   const { rounds } = useRounds(activeTournament?.id)
-  const { stats, loading, error, fetchStats } = usePersonalStats(user?.id, activeTournament?.id)
+  const { stats, loading, error, fetchStats } = usePersonalStats(
+    user?.id ?? null,
+    activeTournament?.id
+  )
 
   if (loading) {
     return (

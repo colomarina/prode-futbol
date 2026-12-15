@@ -13,7 +13,8 @@ interface UserPredictionRowProps {
 const UserPredictionRow = ({ user, prediction, isFinished, match }: UserPredictionRowProps) => {
   const showPlayoffColumn = Boolean(match?.is_playoff)
   const qualifierPredictionTeam = resolvePredictedQualifierTeam(prediction, match)
-  const showQualifierTeam = Boolean(showPlayoffColumn && qualifierPredictionTeam)
+  // Sin puntos todavía (el trigger no corrió) cuenta como 0, igual que antes con `null > 0`.
+  const points = prediction.points ?? 0
 
   return (
     <div className={`${styles.row} ${showPlayoffColumn ? styles.playoff : ''}`}>
@@ -36,7 +37,7 @@ const UserPredictionRow = ({ user, prediction, isFinished, match }: UserPredicti
       {showPlayoffColumn && (
         <div className={styles.qualifier}>
           <div className={styles.etiqueta}>Clasifica</div>
-          {showQualifierTeam ? (
+          {qualifierPredictionTeam ? (
             <div className={styles.chip}>
               {qualifierPredictionTeam.logo_url && (
                 <img
@@ -56,10 +57,8 @@ const UserPredictionRow = ({ user, prediction, isFinished, match }: UserPredicti
 
       <div className={styles.score}>
         {isFinished && (
-          <div
-            className={`${styles.puntos} ${prediction.points > 0 ? styles.acerto : styles.fallo}`}
-          >
-            {prediction.points > 0 ? '✅' : '❌'} {prediction.points} pts
+          <div className={`${styles.puntos} ${points > 0 ? styles.acerto : styles.fallo}`}>
+            {points > 0 ? '✅' : '❌'} {points} pts
           </div>
         )}
       </div>

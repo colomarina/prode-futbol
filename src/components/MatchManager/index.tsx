@@ -6,23 +6,25 @@ import { useMatchesMeta } from '../../hooks/useMatchesMeta'
 import { useTournament } from '../../contexts/TournamentContext'
 import { getRoundDisplayName } from '../../utils/roundLabels'
 import { canLoadResult, RESULT_LOAD_DELAY_HOURS } from '../../utils/matchTiming'
-import MatchResult from './MatchResult'
+import MatchResult, { type ResultInput, type ResultField } from './MatchResult'
 import LoadedResultRow from './LoadedResultRow'
 import ScoreCheck from './ScoreCheck'
 import PageHeader from '../Common/PageHeader'
 import { getPendingResultsRoundNumber, splitByResult } from '../../utils/adminResults'
 import styles from './MatchManager.module.css'
 import Button from '../Common/Button'
-import Toast from '../Common/Toast'
+import Toast, { type ToastMessage } from '../Common/Toast'
 import SelectDropdown from '../Common/SelectDropdown'
 import EmptyState from '../Common/EmptyState'
 import LoadingState from '../Common/LoadingState'
 import ErrorMessage from '../Common/ErrorMessage'
+import type { MatchWithTeams } from '../../types/domain'
+import type { MutationResultWithData } from '../../types/results'
 
 export default function MatchManager() {
   const { activeTournament } = useTournament()
   const { rounds } = useRounds(activeTournament?.id)
-  const [selectedRound, setSelectedRound] = useState(null)
+  const [selectedRound, setSelectedRound] = useState<number | null>(null)
   // Comparte cache con useRounds: antes este componente repetia la misma query
   // por su cuenta, y ademas se tragaba el error en un catch vacio.
   const {
@@ -35,12 +37,10 @@ export default function MatchManager() {
     loading: matchesLoading,
     updateMatch,
   } = useMatches(selectedRound, activeTournament?.id)
-  /** Lo que el admin tiene tipeado, por id de partido. Todo string, como en el form. */
-  const [resultValues, setResultValues] = useState<
-    Record<string, { home?: string; away?: string; qualifier?: string } | undefined>
-  >({})
+  /** Lo que el admin tiene tipeado, por id de partido. */
+  const [resultValues, setResultValues] = useState<Record<string, ResultInput | undefined>>({})
   const [saving, setSaving] = useState(false)
-  const [toast, setToast] = useState(null)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
 
   const closedRounds = useMemo(
     () =>
@@ -59,7 +59,7 @@ export default function MatchManager() {
 
   const { pending, loaded } = useMemo(() => splitByResult(matches ?? []), [matches])
 
-  const handleValueChange = useCallback((matchId, field, value) => {
+  const handleValueChange = useCallback((matchId: string, field: ResultField, value: string) => {
     setResultValues(prev => ({
       ...prev,
       [matchId]: {
@@ -72,17 +72,15 @@ export default function MatchManager() {
   const handleSaveAll = useCallback(async () => {
     setSaving(true)
 
-    const validMatches = matches.filter(match => {
+    // Los que tienen los dos goles tipeados. Un string vacío es "borrado", no 0.
+    const toSave = matches.flatMap(match => {
       const values = resultValues[match.id]
-      return (
-        values?.home !== undefined &&
-        values?.home !== '' &&
-        values?.away !== undefined &&
-        values?.away !== ''
-      )
+      return values?.home && values.away
+        ? [{ match, home: values.home, away: values.away, qualifier: values.qualifier }]
+        : []
     })
 
-    if (validMatches.length === 0) {
+    if (toSave.length === 0) {
       setToast({
         message: 'No hay resultados para guardar',
         type: 'warning',
@@ -96,11 +94,10 @@ export default function MatchManager() {
     // sin ver los puntos del otro y el último dejaba un total viejo (clausura-2026,
     // fecha 19, tres jugadores en 0). El trigger ahora toma un lock por fecha y ya
     // no depende de esto, pero no hay motivo para competir: son pocos partidos.
-    const results = []
-    for (const match of validMatches) {
-      const values = resultValues[match.id]
-      const home = parseInt(values.home, 10)
-      const away = parseInt(values.away, 10)
+    const results: MutationResultWithData<MatchWithTeams[]>[] = []
+    for (const { match, qualifier, ...typed } of toSave) {
+      const home = parseInt(typed.home, 10)
+      const away = parseInt(typed.away, 10)
 
       let qualifierTeamId = null
       if (match.is_playoff) {
@@ -109,7 +106,7 @@ export default function MatchManager() {
         } else if (away > home) {
           qualifierTeamId = match.away_team_id
         } else {
-          qualifierTeamId = values.qualifier || match.qualifier_team_id || match.home_team_id
+          qualifierTeamId = qualifier || match.qualifier_team_id || match.home_team_id
         }
       }
 

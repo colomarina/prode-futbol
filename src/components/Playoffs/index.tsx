@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { usePlayoffs } from '../../hooks/usePlayoffs'
+import { usePlayoffs, type PlayoffPrediction } from '../../hooks/usePlayoffs'
+import type { Uuid } from '../../types/domain'
 import { useTournament } from '../../contexts/TournamentContext'
 import PlayoffBracket from './PlayoffBracket'
 import LoadingState from '../Common/LoadingState'
@@ -12,7 +13,7 @@ export default function Playoffs() {
     usePlayoffs(activeTournament?.id)
 
   const predictionsByMatch = useMemo(() => {
-    const map = {}
+    const map: Record<Uuid, PlayoffPrediction> = {}
     ;(predictions || []).forEach(prediction => {
       map[prediction.match_id] = prediction
     })

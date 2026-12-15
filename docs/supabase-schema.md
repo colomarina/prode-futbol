@@ -82,7 +82,7 @@ conectados a ninguna vista**.
 
 ## Vistas y RPCs
 
-`general_leaderboard` es la única vista (la usa `useLeaderboard` cuando no hay torneo activo). Las otras tres y `matches.status` se borraron el 14/12 (`supabase/migrations/20261214202115_limpieza_esquema.sql`); el estado de un partido es `is_finished` más `match_date`.
+`general_leaderboard` es la única vista, y desde el 15/12 no la usa nadie: `useLeaderboard` la leía solo sin torneo activo, y esa rama se borró. Las otras tres y `matches.status` se borraron el 14/12 (`supabase/migrations/20261214202115_limpieza_esquema.sql`); el estado de un partido es `is_finished` más `match_date`.
 
 Las RPCs están inventariadas en `CLAUDE.md`. Varias existen en pares
 `nombre` / `nombre_by_tournament` (la segunda, con scope de torneo). El cliente usa solo las

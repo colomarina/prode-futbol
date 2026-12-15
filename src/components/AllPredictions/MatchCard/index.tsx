@@ -49,10 +49,10 @@ const MatchCard = ({ match, prediction, started }: MatchCardProps) => {
                   </div>
                   <div
                     className={`${styles.puntos} ${
-                      prediction.points > 0 ? styles.acerto : styles.fallo
+                      (prediction.points ?? 0) > 0 ? styles.acerto : styles.fallo
                     }`}
                   >
-                    {prediction.points > 0 ? '✅' : '❌'} {prediction.points} pts
+                    {(prediction.points ?? 0) > 0 ? '✅' : '❌'} {prediction.points ?? 0} pts
                   </div>
 
                   {match.is_playoff && isTiePrediction && qualifierPredictionTeam && (

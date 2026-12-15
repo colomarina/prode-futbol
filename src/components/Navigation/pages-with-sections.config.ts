@@ -151,6 +151,20 @@ export function getSectionPath(sectionId: string | null): string | null {
   return ALL_SECTIONS.find(section => section.id === sectionId)?.path || null
 }
 
+/**
+ * El path de una sección que tiene que existir: las fijas que nombra el código
+ * (`'predictions'`, `'leaderboard'`, …), nunca una que venga de la URL.
+ *
+ * Si falta es un error de configuración, no un caso a manejar: tira, y los tests
+ * de este archivo lo detectan antes de que llegue a producción. Devolver `null`
+ * terminaba en un `<Navigate to={null}>`.
+ */
+export function requireSectionPath(sectionId: string): string {
+  const path = getSectionPath(sectionId)
+  if (!path) throw new Error(`La sección "${sectionId}" no tiene path`)
+  return path
+}
+
 /** Path por defecto de una vista, para las redirecciones. */
 export function getViewDefaultPath(viewId: string): string | null {
   if (viewId === 'profile') return PROFILE_PATH

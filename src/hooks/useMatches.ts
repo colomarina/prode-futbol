@@ -28,6 +28,8 @@ export const useMatches = (roundNumber: number | null = null, tournamentId: Uuid
     queryKey: queryKeys.matchesByRound(tournamentId, roundNumber),
     enabled: Boolean(roundNumber),
     queryFn: async (): Promise<MatchWithTeams[]> => {
+      // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
+      if (!roundNumber) throw new Error('No hay fecha elegida')
       let query = supabase.from('matches').select(MATCH_WITH_TEAMS).eq('round_number', roundNumber)
 
       if (tournamentId) {

@@ -71,6 +71,8 @@ export const usePersonalStats = (userId: Uuid | null, tournamentId: Uuid | null 
     queryKey: queryKeys.personalStats(tournamentId, userId),
     enabled: Boolean(userId),
     queryFn: async (): Promise<TournamentStats> => {
+      // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
+      if (!userId) throw new Error('No hay una sesión activa')
       if (tournamentId) return fetchTournamentStats(userId, tournamentId)
 
       const { data: rpcData, error: rpcError } = await supabase.rpc('get_personal_stats')

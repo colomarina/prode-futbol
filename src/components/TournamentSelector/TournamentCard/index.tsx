@@ -49,10 +49,11 @@ export default function TournamentCard({
       <div
         className={styles.badge}
         style={{
-          backgroundColor: STATUS_COLORS[tournament.status] || STATUS_COLORS.upcoming,
+          backgroundColor:
+            (tournament.status && STATUS_COLORS[tournament.status]) || STATUS_COLORS.upcoming,
         }}
       >
-        {STATUS_LABELS[tournament.status] || tournament.status}
+        {(tournament.status && STATUS_LABELS[tournament.status]) || tournament.status}
       </div>
       {isDisabled && <p className={styles.disabledHint}>No disponible por el momento</p>}
     </button>

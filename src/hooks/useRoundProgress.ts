@@ -99,13 +99,15 @@ export const useRoundProgress = (
       if (!tournamentId) {
         throw new Error('El progreso de la fecha necesita un torneo: no hay variante sin scope')
       }
+      // `enabled` ya lo exige: la guarda es para el compilador y para un `refetch` a mano.
+      if (roundNumber === null) throw new Error('No hay fecha elegida')
 
       return fetchScopedProgress(tournamentId, roundNumber)
     },
   })
 
   const progress = useMemo(
-    () => (data ? toPlayerProgress(data, roundNumber) : EMPTY_PROGRESS),
+    () => (data && roundNumber !== null ? toPlayerProgress(data, roundNumber) : EMPTY_PROGRESS),
     [data, roundNumber]
   )
 

@@ -15,6 +15,7 @@ import { missingSupabaseEnvVars } from './lib/supabase'
 import { createQueryClient } from './lib/queryClient'
 import { filterVisibleTournaments, isTestTournament } from './utils/tournamentAccess'
 import { PROFILE_PATH } from './components/Navigation/pages-with-sections.config'
+import type { Tournament } from './types/domain'
 
 // Lazy + solo en dev: en produccion el chunk no se pide nunca.
 const ReactQueryDevtools = import.meta.env.DEV
@@ -47,7 +48,7 @@ function AppContent() {
   const isUserAdmin = isAdmin()
 
   const canAccessTournament = useCallback(
-    tournament => {
+    (tournament: Tournament | null) => {
       if (!tournament) return false
       // Los torneos de prueba quedan activos para poder escribir en ellos, asi
       // que el unico filtro es este: fuera de los admins, no existen.
@@ -68,7 +69,7 @@ function AppContent() {
   )
 
   const handleSelectTournament = useCallback(
-    tournament => {
+    (tournament: Tournament | null) => {
       if (!canAccessTournament(tournament)) return
       setActiveTournament(tournament)
     },
