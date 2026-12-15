@@ -33,7 +33,7 @@ Nada de esta lista bloquea nada. Cada punto dice qué es y si conviene hacerlo.
 | 2 | [Importador de ESPN: limitaciones conocidas](#2-importador-de-espn-limitaciones-conocidas) | limitación | nulo: validado en producción |
 | 3 | [Esquema: lo que queda](#3-esquema-lo-que-queda) | SQL | nulo: prolijidad |
 | 4 | [Decisiones de producto chicas](#4-decisiones-de-producto-chicas) | producto | nulo: queda solo `/admin/mundial` |
-| 5 | [Tests a TypeScript y hooks sin scope](#5-tests-a-typescript-y-hooks-sin-scope) | código | bajo: ver la rama sin torneo |
+| 5 | [TypeScript: hooks sin scope](#5-typescript-hooks-sin-scope) | código | bajo: ver la rama sin torneo |
 | 6 | [Bancos de prueba](#6-bancos-de-prueba) | referencia | nulo |
 
 ---
@@ -132,29 +132,32 @@ Queda:
 - **`/admin/mundial` nunca se abrió después de la fase 8**: `AdminRoute` exige torneo no
   finalizado y el único Mundial está `finished`. Se prueba con el próximo Mundial activo.
 
-## 5. Tests a TypeScript y hooks sin scope
+## 5. TypeScript: hooks sin scope
 
 **`strict` está prendido entero desde el 15/12** (PR B): eran 126 errores de `strictNullChecks`
 y 82 de `noImplicitAny`. Cómo se resolvió está en `CLAUDE.md`, "TypeScript". Los argumentos
 del bonus del Mundial se arreglaron en la base, con `default null`
 (`supabase/migrations/…_bonus_mundial_args_nullables.sql`).
 
-**El test intermitente era `lib/supabase.test.js`**: la primera carga de
+**El test intermitente era `lib/supabase.test.ts`**: la primera carga de
 `@supabase/supabase-js` (~3,5 s) caía adentro del primer test y bajo carga pasaba los 5 s de
 timeout. Se precarga en un `beforeAll`. En 10 corridas seguidas las dos fallas que hubo fueron
 por sobrecarga de la máquina (workers que no arrancaban), no por un test.
 
-Después, ya con eso arreglado, `Playoffs.test.jsx` ("al cambiar de torneo vuelve a abrir en la
+Después, ya con eso arreglado, `Playoffs.test.tsx` ("al cambiar de torneo vuelve a abrir en la
 ronda en curso") falló una vez en la suite completa y pasó en las 5 corridas siguientes. Es
 sincrónico, así que lo único que lo corta es el timeout; el mensaje no quedó guardado. Si
 vuelve, correr con `--reporter=verbose > log` y mirar el error antes de tocarlo: acotar sus
 `getByRole` a la `tablist` se probó y no lo hace más rápido (~300 ms igual).
 
+**Los tests están en TypeScript desde el 15/12** (PR C): los 76 archivos, con fixtures armados
+por `src/test/factories.ts`. `tsc` los chequea y se fue `allowJs`. Al tiparlos aparecieron dos
+tipos que mentían: `normalizeStats` prometía recibir los grupos completos cuando existe para
+completar los que la RPC devuelve a medias (ahora recibe `PartialStats`), y
+`countByProgressLevel` pedía la fila entera del progreso para leer un campo.
+
 Queda:
 
-- **Tests a TypeScript** (PR C): los 76 archivos siguen en `.js`. Migrarlos es trabajo de
-  fixtures (un fixture parcial falla por propiedades faltantes), con factories que armen
-  objetos completos. Con eso se van `allowJs` y `checkJs`.
 - **Tres hooks filtran por torneo solo si hay torneo**: `useMatches`, `usePredictions` y
   `usePersonalStats` hacen `if (tournamentId) query = query.eq(...)`, así que sin torneo
   consultan sin scope, que es lo que `CLAUDE.md` prohíbe. Desde la UI no se llega (siempre hay

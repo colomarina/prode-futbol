@@ -6,15 +6,14 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: ['./src/test/setup.js'],
-    include: ['src/**/*.{test,spec}.{js,jsx}'],
+    setupFiles: ['./src/test/setup.ts'],
+    include: ['src/**/*.{test,spec}.{ts,tsx}'],
     coverage: {
       provider: 'v8',
-      // `src/` es TypeScript: medir solo `.js`/`.jsx` dejaba afuera casi todo.
       // `types/database.ts` lo genera Supabase y `main.tsx` solo monta la app.
-      include: ['src/**/*.{ts,tsx,js,jsx}'],
+      include: ['src/**/*.{ts,tsx}'],
       exclude: [
-        'src/**/*.{test,spec}.{ts,tsx,js,jsx}',
+        'src/**/*.{test,spec}.{ts,tsx}',
         'src/test/**',
         'src/main.tsx',
         'src/types/database.ts',

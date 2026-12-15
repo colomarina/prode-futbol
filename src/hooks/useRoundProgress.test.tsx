@@ -1,0 +1,154 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { renderHook, waitFor } from '@testing-library/react'
+import { createSupabaseMock, type SupabaseMock } from '../test/supabaseMock'
+import { createQueryWrapper } from '../test/queryWrapper'
+
+const V2 = 'get_round_predictions_summary_by_tournament_v2'
+const SCOPED = 'get_round_predictions_summary_by_tournament'
+const SIN_SCOPE = 'get_round_predictions_summary'
+
+const FILA = {
+  user_id: 'u1',
+  user_name: 'Lucas',
+  total_matches: 8,
+  predicted_count: 6,
+  missing_matches: [3, 7],
+  progress: '75.0',
+  round_number: 4,
+}
+
+let mock: SupabaseMock
+
+vi.mock('../lib/supabase', () => ({
+  get supabase() {
+    return mock.supabase
+  },
+}))
+
+const createWrapper = () => createQueryWrapper().wrapper
+
+const nombresLlamados = () => mock.supabase.rpc.mock.calls.map(([name]) => name)
+
+/** Importa el hook fresco después de configurar el mock. */
+const cargarHook = async () => (await import('./useRoundProgress')).useRoundProgress
+
+beforeEach(() => {
+  vi.resetModules()
+})
+
+describe('useRoundProgress', () => {
+  it('usa la RPC con scope de torneo y le pasa el torneo y la fecha', async () => {
+    mock = createSupabaseMock({}, { [V2]: { data: [FILA], error: null } })
+    const useRoundProgress = await cargarHook()
+
+    const { result } = renderHook(() => useRoundProgress('t1', 4), { wrapper: createWrapper() })
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(nombresLlamados()).toEqual([V2])
+    expect(mock.supabase.rpc.mock.calls[0][1]).toEqual({
+      p_tournament_id: 't1',
+      p_round_num: 4,
+    })
+  })
+
+  it('mapea las filas al formato que usa el panel', async () => {
+    mock = createSupabaseMock({}, { [V2]: { data: [FILA], error: null } })
+    const useRoundProgress = await cargarHook()
+
+    const { result } = renderHook(() => useRoundProgress('t1', 4), { wrapper: createWrapper() })
+
+    await waitFor(() => expect(result.current.progress).toHaveLength(1))
+    expect(result.current.progress[0]).toEqual({
+      id: 'u1',
+      name: 'Lucas',
+      totalMatches: 8,
+      predictedCount: 6,
+      missingMatches: [3, 7],
+      // Llega como texto de Postgres y se usa para comparar contra 100.
+      progress: 75,
+      roundNumber: 4,
+    })
+  })
+
+  it('si la RPC falla, propaga el error sin probar otras variantes', async () => {
+    // La variante sin `_v2` no es SECURITY DEFINER: con la policy de lectura de
+    // `predictions` contaría solo los pronósticos propios, sin error. Y la sin
+    // scope mezclaría torneos. Ninguna de las dos es un fallback aceptable.
+    mock = createSupabaseMock(
+      {},
+      {
+        [V2]: { data: null, error: { message: 'falla' } },
+        [SCOPED]: { data: null, error: { message: 'falla' } },
+        [SIN_SCOPE]: { data: [FILA], error: null },
+      }
+    )
+    const useRoundProgress = await cargarHook()
+
+    const { result } = renderHook(() => useRoundProgress('t1', 4), { wrapper: createWrapper() })
+
+    await waitFor(() => expect(result.current.error).toBeTruthy())
+    expect(nombresLlamados()).toEqual([V2])
+    expect(result.current.progress).toEqual([])
+  })
+
+  it('una fecha sin jugadores es una respuesta válida y no reintenta', async () => {
+    mock = createSupabaseMock(
+      {},
+      { [V2]: { data: [], error: null }, [SCOPED]: { data: [FILA], error: null } }
+    )
+    const useRoundProgress = await cargarHook()
+
+    const { result } = renderHook(() => useRoundProgress('t1', 4), { wrapper: createWrapper() })
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(nombresLlamados()).toEqual([V2])
+    expect(result.current.progress).toEqual([])
+  })
+
+  it('descarta los jugadores ocultos', async () => {
+    // Si un consumidor se saltea el filtro, los totales dejan de coincidir entre
+    // pantallas.
+    mock = createSupabaseMock(
+      {},
+      {
+        [V2]: {
+          data: [FILA, { ...FILA, user_id: 'u2', user_name: 'Leo Sanchez' }],
+          error: null,
+        },
+      }
+    )
+    const useRoundProgress = await cargarHook()
+
+    const { result } = renderHook(() => useRoundProgress('t1', 4), { wrapper: createWrapper() })
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.progress.map(p => p.name)).toEqual(['Lucas'])
+  })
+
+  it('sin fecha no consulta nada y no se queda cargando para siempre', async () => {
+    mock = createSupabaseMock({}, {})
+    const useRoundProgress = await cargarHook()
+
+    const { result } = renderHook(() => useRoundProgress('t1', null), { wrapper: createWrapper() })
+
+    expect(result.current.loading).toBe(false)
+    expect(result.current.progress).toEqual([])
+    expect(mock.supabase.rpc).not.toHaveBeenCalled()
+  })
+
+  it('devuelve la misma referencia entre renders', async () => {
+    // Un array nuevo por render mete en bucle a cualquier efecto que lo use como
+    // dependencia. Fue el bug de /admin/horarios.
+    mock = createSupabaseMock({}, { [V2]: { data: [FILA], error: null } })
+    const useRoundProgress = await cargarHook()
+
+    const { result, rerender } = renderHook(() => useRoundProgress('t1', 4), {
+      wrapper: createWrapper(),
+    })
+
+    await waitFor(() => expect(result.current.progress).toHaveLength(1))
+    const primera = result.current.progress
+    rerender()
+    expect(result.current.progress).toBe(primera)
+  })
+})

@@ -68,6 +68,25 @@ export const emptyStats: TournamentStats = {
   },
 }
 
+/** Los grupos anidados que `normalizeStats` completa campo por campo. */
+type Grupo =
+  | 'metrics'
+  | 'accuracyBreakdown'
+  | 'additionalStats'
+  | 'teamStats'
+  | 'personalRecords'
+  | 'history'
+  | 'streaks'
+
+/**
+ * Lo que puede llegar: falta cualquier grupo, y dentro de un grupo, cualquier
+ * campo. Con `Partial<TournamentStats>` el tipo prometía grupos completos, que es
+ * justo lo que esta función no supone.
+ */
+export type PartialStats = Partial<Omit<TournamentStats, Grupo>> & {
+  [K in Grupo]?: Partial<TournamentStats[K]>
+}
+
 /**
  * Completa con ceros los campos que falten, respetando los grupos anidados: el
  * spread de arriba es plano, así que un `metrics` con la mitad de los campos
@@ -82,9 +101,7 @@ export const emptyStats: TournamentStats = {
  * verificar que la clave y el valor sean del mismo grupo y hace falta un cast, y
  * un cast acá es justamente perder lo único que este módulo garantiza.
  */
-export const normalizeStats = (
-  stats: Partial<TournamentStats> | null | undefined
-): TournamentStats => ({
+export const normalizeStats = (stats: PartialStats | null | undefined): TournamentStats => ({
   ...emptyStats,
   ...stats,
   metrics: { ...emptyStats.metrics, ...stats?.metrics },
