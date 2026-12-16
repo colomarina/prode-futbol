@@ -66,26 +66,26 @@ En `.env` (no versionado), prefijo `VITE_`:
 
 `.env.example` tiene la lista completa con comentarios.
 
-`src/lib/supabase.ts` **no** debe tirar si faltan las variables: `createClient` se ejecuta al evaluar el módulo, o sea antes de que React monte, así que un throw ahí deja la pantalla en blanco sin mensaje (ni el `ErrorBoundary` llega a existir). En su lugar construye el cliente con placeholders y exporta `missingSupabaseEnvVars`; `App.jsx` lo chequea antes de los providers y renderiza `Common/ConfigError`. En Vercel las variables se configuran por entorno: Production, Preview y Development son listas separadas.
+`src/lib/supabase.ts` **no** debe tirar si faltan las variables: `createClient` se ejecuta al evaluar el módulo, o sea antes de que React monte, así que un throw ahí deja la pantalla en blanco sin mensaje (ni el `ErrorBoundary` llega a existir). En su lugar construye el cliente con placeholders y exporta `missingSupabaseEnvVars`; `App.tsx` lo chequea antes de los providers y renderiza `Common/ConfigError`. En Vercel las variables se configuran por entorno: Production, Preview y Development son listas separadas.
 
 Deploy en Vercel; `vercel.json` reescribe todo a `/index.html` (SPA) y define los headers de seguridad. `connect-src` incluye `https://site.api.espn.com` por el importador de fechas, e `img-src` permite solo el storage de Supabase (escudos, `teams.logo_url`) y `https://flagcdn.com` (banderas del Mundial): **una imagen de otro host no se ve en producción**, así que sumarlo ahí. Además, **`pnpm dev` no aplica estos headers**, así que un error de CSP aparece recién en Vercel y se prueba en el deploy de preview. La CSP incluye `style-src 'unsafe-inline'` porque la app todavía usa cientos de estilos inline y bloques `<style>` inyectados; se puede endurecer cuando eso se migre.
 
 ## Arquitectura
 
-React 19 + Vite (SWC) + Supabase. Sin router, sin librería de estado, sin CSS framework. Español en UI, comentarios y mensajes de commit.
+React 19 + Vite (SWC) + Supabase, con React Router y TanStack Query. Sin librería de estado global, sin CSS framework. Español en UI, comentarios y mensajes de commit.
 
-### Composición de providers y gating (`src/App.jsx`)
+### Composición de providers y gating (`src/App.tsx`)
 
 `ErrorBoundary` → `ThemeProvider` → `TournamentProvider` → `AuthProvider` → `AppContent`. El gating es en cascada y determina qué se renderiza:
 
 1. Sin `user` → `<Login />`
-2. Ruta `/profile` → `<Navigation />` (única vista que no exige torneo activo)
+2. Ruta `/perfil` (`PROFILE_PATH`; `/profile` es el path viejo) → `<Navigation />` (única vista que no exige torneo activo)
 3. Con user pero sin `activeTournament` → `<TournamentSelector />`
 4. Con torneo accesible → `<Navigation />`
 
 Son accesibles los torneos con `status === 'active'` y `'finished'` (más `upcoming` para admins si el flag de entorno está activo). Hay un guard con `useEffect` que limpia el torneo si alguien fuerza uno bloqueado vía localStorage.
 
-**Torneos de prueba** (`src/utils/tournamentAccess.ts`): los que tienen slug con prefijo `test-` solo son accesibles y visibles para admins. Se distinguen por slug y no por `status` a propósito — quedan en `active`, o sea escribibles, porque cualquier otro status los volvería `isReadOnly` e inservibles para probar. El filtro se aplica en `App.jsx` (acceso + lista del selector) y en `Sidebar` (contador de "Cambiar torneo"). No hay entorno de desarrollo separado: es el mecanismo para probar contra la base real sin tocar un torneo en curso. Los bancos que hay:
+**Torneos de prueba** (`src/utils/tournamentAccess.ts`): los que tienen slug con prefijo `test-` solo son accesibles y visibles para admins. Se distinguen por slug y no por `status` a propósito — quedan en `active`, o sea escribibles, porque cualquier otro status los volvería `isReadOnly` e inservibles para probar. El filtro se aplica en `App.tsx` (acceso + lista del selector) y en `Sidebar` (contador de "Cambiar torneo"). No hay entorno de desarrollo separado: es el mecanismo para probar contra la base real sin tocar un torneo en curso. Los bancos que hay:
 
 - **`test-sandbox`** (activo, fechas 1 a 17): para probar escrituras. Su **fecha 7** es el banco del guardado de pronósticos: se mueven sus horarios al futuro, se prueba y se restauran (receta al principio de `docs/sandbox-partidos-futuros.sql`). "Verificar puntos" da 0 diferencias desde el 15/12.
 - **`test-vacio`** (`finished`, 2 partidos): el banco del modo consulta, para probar un torneo cerrado sin tocar uno real.
@@ -98,9 +98,9 @@ Son accesibles los torneos con `status === 'active'` y `'finished'` (más `upcom
 
 Existen tres ejes de variación por torneo:
 
-- **Tema visual**: `src/config/tournaments.config.js` mapea `slug` → paletas CSS (light/dark) que se inyectan como custom properties en `document.documentElement` y setean `data-tournament`. Las claves deben coincidir con `tournament.slug` en Supabase. Un slug nuevo en la DB sin entrada acá se renderiza con la paleta base de `src/index.css`.
+- **Tema visual**: `src/config/tournaments.config.ts` mapea `slug` → paletas CSS (light/dark) que se inyectan como custom properties en `document.documentElement` y setean `data-tournament`. Las claves deben coincidir con `tournament.slug` en Supabase. Un slug nuevo en la DB sin entrada acá se renderiza con la paleta base de `src/index.css`.
 - **Fuente de ESPN**: `src/config/espn.config.ts` (`ESPN_SOURCES`) mapea `slug` → liga y temporada de ESPN. Un torneo sin entrada no muestra el botón de importar fechas: **al arrancar un torneo nuevo hay que sumarlo**.
-- **Reglas de negocio**: chequeos ad-hoc de slug, sobre todo `slug === 'mundial-2026'` (secciones mundialistas en `Navigation`, colores de grupo en `utils/groupBadgeStyles.ts`, criterios de desempate en `InfoPage/info.config.jsx`).
+- **Reglas de negocio**: chequeos ad-hoc de slug, sobre todo `slug === 'mundial-2026'` (secciones mundialistas en `Navigation`, colores de grupo en `utils/groupBadgeStyles.ts`, criterios de desempate en `InfoPage/info.config.ts`).
 
 **Al arrancar un torneo nuevo:**
 
@@ -115,23 +115,23 @@ Existen tres ejes de variación por torneo:
 
 ### Navegación (React Router)
 
-**`src/components/Navigation/pages-with-sections.config.jsx` es la fuente única**: cada sección declara su `id`, su `label` y su **`path`**, y de ahí salen tanto los tabs como el mapa de rutas. Hay tests que verifican que no se desincronicen.
+**`src/components/Navigation/pages-with-sections.config.ts` es la fuente única**: cada sección declara su `id`, su `label` y su **`path`**, y de ahí salen tanto los tabs como el mapa de rutas. Hay tests que verifican que no se desincronicen.
 
-- `src/routes.jsx` — tabla de rutas. Todas las vistas son `React.lazy`, envueltas en `<Page>` (`ErrorBoundary` + `Suspense`): `Suspense` cubre la carga pero **no** los errores, así que sin el boundary un chunk que falla (deploy nuevo con la pestaña vieja abierta) deja la pantalla en blanco.
+- `src/routes.tsx` — tabla de rutas. Todas las vistas son `React.lazy`, envueltas en `<Page>` (`ErrorBoundary` + `Suspense`): `Suspense` cubre la carga pero **no** los errores, así que sin el boundary un chunk que falla (deploy nuevo con la pestaña vieja abierta) deja la pantalla en blanco.
 - Dos guards: `AdminRoute` (rol **y** torneo no finalizado) y `MundialRoute`. Cuando no corresponde, **redirigen** — antes devolvían `null`, o sea una pantalla en blanco.
-- `src/components/Navigation/index.jsx` es solo el shell: header, tabs y área de contenido. Deriva la vista y la sección activas de la URL con `resolveRoute`; no tiene estado de navegación propio. Filtra dos tabs: las secciones mundialistas (`MUNDIAL_ONLY_SECTIONS`) y la llave de playoffs, que se muestra solo si el torneo tiene partidos con `is_playoff`. Las rutas siguen existiendo igual, así que un link viejo no se rompe: cae en la pantalla vacía de la vista.
-- Navegación global vía menú hamburguesa → `Sidebar/menu.config.jsx` (`MENU_ITEMS`, con `viewType`: `tournament`, `info`, `stats`, `profile`, `admin`). Cada `viewType` resuelve su path con `getViewDefaultPath`.
+- `src/components/Navigation/index.tsx` es solo el shell: header, tabs y área de contenido. Deriva la vista y la sección activas de la URL con `resolveRoute`; no tiene estado de navegación propio. Filtra dos tabs: las secciones mundialistas (`MUNDIAL_ONLY_SECTIONS`) y la llave de playoffs, que se muestra solo si el torneo tiene partidos con `is_playoff`. Las rutas siguen existiendo igual, así que un link viejo no se rompe: cae en la pantalla vacía de la vista.
+- Navegación global vía menú hamburguesa → `Navigation/Sidebar/menu.config.ts` (`MENU_ITEMS`, con `viewType`: `tournament`, `info`, `stats`, `profile`, `admin`). Cada `viewType` resuelve su path con `getViewDefaultPath`.
 - `useHomePath()` decide a dónde lleva `/`: la tabla de posiciones en un torneo finalizado, los pronósticos en uno activo.
 
 Rutas: `/pronosticos`, `/mundialistas`, `/rivales`, `/posiciones`, `/playoffs`, `/reglas/:seccion`, `/estadisticas`, `/perfil`, `/admin/{partidos,fechas,horarios,mundial}`.
 
 **Nunca usar `window.history` ni `window.location` para navegar**: cambia la URL sin avisarle al router, que sigue mostrando la ruta anterior. Usar `useNavigate`. El link del mail de recuperación de contraseña se arma con `PROFILE_PATH` por el mismo motivo.
 
-Para agregar una pantalla: entrada en `MENU_ITEMS` (si es de nivel superior) o en las `*_SECTIONS` correspondientes **con su `path`**, más su `<Route>` en `routes.jsx`.
+Para agregar una pantalla: entrada en `MENU_ITEMS` (si es de nivel superior) o en las `*_SECTIONS` correspondientes **con su `path`**, más su `<Route>` en `routes.tsx`.
 
 ### Capa de datos
 
-`src/lib/supabase.ts` exporta un único cliente. Toda la lógica de datos vive en `src/hooks/use*.jsx`. No queda ninguna lectura fuera de un hook: el progreso de jugadores vive en `useRoundProgress`.
+`src/lib/supabase.ts` exporta un único cliente. Toda la lógica de datos vive en `src/hooks/use*.ts`. No queda ninguna lectura fuera de un hook: el progreso de jugadores vive en `useRoundProgress`.
 
 **TanStack Query**: todos los hooks de datos están migrados. Ya no queda ningún `useEffect` de fetching en `src/hooks/`.
 
@@ -201,13 +201,13 @@ Desde el 14/12 los cambios de la base van **versionados en `supabase/migrations/
 ### Reglas de dominio en el cliente
 
 - `src/utils/matchTiming.ts` — fuente única de verdad de tiempos: `PREDICTION_CUTOFF_MINUTES = 10` (cierre de pronósticos), `RESULT_LOAD_DELAY_HOURS = 2` (cuándo el admin puede cargar el resultado), y `getNextActiveRoundNumber()`, que deriva la fecha activa desde los `match_date` (no desde `round.status`). Usar `canPredictMatch()` antes de habilitar cualquier input de pronóstico, y `getResultLoadTime()` para mostrar el horario — no recalcular el delay a mano, o el texto termina mintiendo cuando cambia la constante.
-- `src/constants/hiddenPlayers.js` — `filterHiddenPlayers()` oculta jugadores por coincidencia de nombre normalizado. Se aplica en `useLeaderboard`, `useAllPredictions`, `useRoundProgress` y `usePersonalStats` (este último con `isHiddenPlayer` sobre el perfil embebido, y sin filtrar nunca al usuario propio). **Si agregás una vista con listas de usuarios, aplicalo también**: si un consumidor se lo saltea, los totales dejan de coincidir entre pantallas.
+- `src/constants/hiddenPlayers.ts` — `filterHiddenPlayers()` oculta jugadores por coincidencia de nombre normalizado. Se aplica en `useLeaderboard`, `useAllPredictions`, `useRoundProgress` y `usePersonalStats` (este último con `isHiddenPlayer` sobre el perfil embebido, y sin filtrar nunca al usuario propio). **Si agregás una vista con listas de usuarios, aplicalo también**: si un consumidor se lo saltea, los totales dejan de coincidir entre pantallas. Es también como se trata a un jugador suspendido (decidido el 14/12): se oculta, no se marca. El código de "jugador suspendido" de `LeaderboardRow`, que nunca se mostraba, se borró.
 - `PREDICTION_CUTOFF_MINUTES` vive solo en `utils/matchTiming.ts` (se borró la copia de `constants/predictions.js`). No volver a duplicarla en el cliente. **En SQL la repite `admin_sync_round`** (los 10 minutos con los que no mueve un horario): si cambia la constante, cambiar también la RPC. El trigger `guard_prediction_write` **no** la repite: corta al inicio del partido a propósito.
 - `src/utils/leaderboardRounds.ts` — qué fechas tienen tabla propia en la tabla de posiciones y si el torneo tiene playoffs. **El criterio sale de los partidos, no de `rounds.status`**: una fecha aparece cuando tiene al menos un partido `is_finished`, y las de playoff se detectan por `is_playoff` en vez de por un rango fijo. `rounds.status` **ya no lo lee ni lo escribe nadie**: el panel de estados del admin se borró, porque estaba desincronizado y filtrar por él hacía desaparecer fechas ya jugadas. La columna sigue en la base por su CHECK. Lo consumen `Leaderboard` (opciones del selector) y `Navigation` (mostrar u ocultar el tab de la llave). `getFinishedRoundNumbers` (fechas con todos sus partidos terminados) la usan `RoundUserSelectors`, para el 🏁 de "Ver pronósticos", y `RoundManager`, para decidir si hay fecha en juego: cambiarla pensando solo en el ícono rompe la pantalla de Fechas. `WORLD_CUP_STANDALONE_ROUNDS = {4, 5}` es la única excepción hardcodeada y **solo aplica al Mundial**: ahí 16avos y octavos tienen tabla propia y el resto se agrega en "Cuartos a Final".
 - **`match_number` en un playoff es la posición en el cuadro**, no el orden en que se juega: el partido `i` de una ronda sale de los partidos `2i-1` y `2i` de la anterior. Por eso las listas (`useMatches`: formulario, "Ver pronósticos", paneles de admin) ordenan por `match_date` y usan el número solo para desempatar, y el número no se muestra en playoffs (`utils/matchNumber.ts`). La llave (`usePlayoffs`) sí ordena por número. `src/utils/bracket.ts` (`buildBracket`) arma el cuadro y comprueba que los cruces cierren: si no (el Apertura 2026 numeró sus octavos por horario), se dibuja sin conectores. Al cargar un playoff, numerar según el cuadro oficial. El "partido de la fecha" (`round_number === match_number`) no existe en las fechas de playoff.
 - **La llave en el celular** va por ronda (tabs) con `BracketMatchCard layout="versus"`: local, marcador o "vs" y visitante en horizontal, como "Mis pronósticos". Un botón, solo debajo de 1024px, alterna con el cuadro de escritorio completo (`layout="stacked"`, scroll horizontal dentro del recuadro). La elección no se persiste.
-- `src/constants/worldCupBonus.js` — preguntas bonus del Mundial con sus puntos (`WORLD_CUP_BONUS_MAX_POINTS = 50`) y el mapa slug → código de país para las banderas de flagcdn.
-- Sistema de puntos y desempates (texto que ve el usuario): `src/components/InfoPage/info.config.jsx`. El README ya no repite el esquema: apunta acá, que es la única fuente.
+- `src/constants/worldCupBonus.ts` — preguntas bonus del Mundial con sus puntos (`WORLD_CUP_BONUS_MAX_POINTS = 50`) y el mapa slug → código de país para las banderas de flagcdn.
+- Sistema de puntos y desempates (texto que ve el usuario): `src/components/InfoPage/info.config.ts`. El README ya no repite el esquema: apunta acá, que es la única fuente.
 
 ### Importador de ESPN (`/admin/fechas`)
 
@@ -287,4 +287,4 @@ Las escalas de espaciado, radio, tipografía y capas viven en `src/styles/tokens
 - **Un error de carga no se muestra como estado vacío.** "Mis pronósticos" (`getFormPlaceholder`) y "Ver pronósticos" (`useAllPredictions`, que devuelve `error` y `retry`) muestran `Common/ErrorMessage` con reintentar. En "Mis pronósticos" además es una protección de datos: si los pronósticos no cargaron, el formulario **no se dibuja**, porque vacío invitaba a completarlo de nuevo y guardar pisaba lo que había.
 - Los paneles de finanzas y pagos (`AdminFinance/`, `AdminPayments/` y sus hooks) se **borraron**: estaban terminados pero no cableados a ninguna vista. Están en el historial de git si algún día se retoma la feature; antes hay que arreglar el esquema, porque `round_payments` y `payments` no tienen `tournament_id`. Las tablas (`payments`, `payment_allocations`, `round_payments`, `round_finances`) siguen en la base con sus datos reales, a propósito; sus RPCs se borraron el 15/12 y las definiciones están en el rollback de `limpieza_vistas_rol_pagos`.
 - `no-console` es warning; el código existente usa `// eslint-disable-next-line no-console` para los `console.error` de catch.
-- Queda un número de fecha hardcodeado: `WORLD_CUP_STANDALONE_ROUNDS = {4, 5}` en `utils/leaderboardRounds.ts`, solo para el Mundial. El fallback `[17, 18, 19, 20]` de `useLeaderboard` se borró al prender `strict`, junto con las otras ramas sin torneo: `fetchLeaderboardData` exige el torneo y ya no lee la vista `general_leaderboard`, que sigue en la base sin que la use nadie.
+- Queda un número de fecha hardcodeado: `WORLD_CUP_STANDALONE_ROUNDS = {4, 5}` en `utils/leaderboardRounds.ts`, solo para el Mundial. El fallback `[17, 18, 19, 20]` de `useLeaderboard` se borró al prender `strict`, junto con las otras ramas sin torneo: `fetchLeaderboardData` exige el torneo y ya no lee la vista `general_leaderboard`, que se borró de la base el 15/12.
